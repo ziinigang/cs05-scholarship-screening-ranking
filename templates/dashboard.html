@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Rankings{% endblock %}
+{% block content %}
+<h1>Ranked applicants</h1>
+<div class="card"><div class="stats" id="stats" aria-live="polite"></div></div>
+<div class="card">
+  <div id="msg" role="alert" aria-live="polite"></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Rank</th><th>Name</th><th>GWA</th><th>Income</th><th>Score</th><th>Decision</th><th></th></tr></thead>
+    <tbody id="body"><tr><td colspan="7">Loading...</td></tr></tbody>
+  </table></div>
+</div>
+{% endblock %}
+{% block script %}<script>
+const msg = document.getElementById('msg'), body = document.getElementById('body');
+let user = null;
+
+function stat(label, value) { const d = el('div', undefined, 'stat'); d.append(el('b', value), el('span', label)); return d; }
+
+async function load() {
+  user = await loadNav();
+  if (!user) return location.href = '/login';
+  if (user.role === 'applicant') return goHome(user);
+  try {
+    const [r, a] = await Promise.all([api('/api/rankings'), api('/api/applications')]);
+    const count = s => a.applications.filter(x => x.status === s).length;
+    document.getElementById('stats').replaceChildren(stat('Eligible', count('eligible')), stat('Ineligible', count('ineligible')), stat('Pending', count('pending')), stat('Total', a.applications.length));
+    body.replaceChildren();
+    if (!r.rankings.length) body.append(rowOf([el('td', 'No ranked applicants yet. Run the pipeline first.')], 7));
+    r.rankings.forEach(x => body.append(buildRow(x)));
+  } catch (e) { show(msg, e.message, 'error'); }
+}
+
+function rowOf(cells, span) { const tr = document.createElement('tr'); if (span) cells[0].colSpan = span; tr.append(...cells); return tr; }
+
+function buildRow(x) {
+  const bar = el('div', undefined, 'bar'); const fill = document.createElement('span'); fill.style.width = x.score + '%'; bar.append(fill);
+  const scoreCell = el('td', x.score + ' '); scoreCell.append(bar);
+  const sel = document.createElement('select'); sel.setAttribute('aria-label', 'Decision for ' + x.name);
+  ['hold', 'approve', 'reject'].forEach(v => { const o = el('option', v); o.value = v; sel.append(o); });
+  const actions = el('td');
+  if (user.role === 'committee') {
+    const b = el('button', 'Save'); b.addEventListener('click', async () => {
+      b.disabled = true;
+      try { await api('/api/evaluations', { method: 'POST', body: { application_id: x.id, decision: sel.value } }); show(msg, 'Decision saved for ' + x.name + '.', 'ok'); }
+      catch (e) { show(msg, e.message, 'error'); }
+      b.disabled = false;
+    });
+    actions.append(b);
+  } else {
+    const b = el('button', 'Notify', 'secondary'); b.addEventListener('click', async () => {
+      const email = prompt('Send the result notice to which email?'); if (!email) return;
+      try { const r = await api('/api/applications/' + x.id + '/notify', { method: 'POST', body: { email } }); show(msg, 'Notice ' + (r.mode === 'simulated' ? 'simulated (no email key set)' : 'sent') + ' to ' + r.to + '.', 'ok'); }
+      catch (e) { show(msg, e.message, 'error'); }
+    });
+    actions.append(b);
+  }
+  const decisionCell = el('td'); decisionCell.append(user.role === 'committee' ? sel : el('span', '-'));
+  return rowOf([el('td', '#' + x.rank), el('td', x.name), el('td', Number(x.gwa).toFixed(2)), el('td', Number(x.income).toLocaleString()), scoreCell, decisionCell, actions]);
+}
+load();
+</script>{% endblock %}

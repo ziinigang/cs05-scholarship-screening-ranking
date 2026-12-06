@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}AI slop vs engineered{% endblock %}
+{% block content %}
+<h1>AI slop vs. engineered</h1>
+<p class="hint">Add your screenshots as static/compare/slop-desktop.png, slop-phone.png, engineered-desktop.png and engineered-phone.png.</p>
+<div class="compare">
+  <div class="card"><h2>Slop (one-prompt version)</h2>
+    <img src="/static/compare/slop-desktop.png" alt="AI slop version on desktop" onerror="this.replaceWith(el('p','Screenshot not added yet'))">
+    <img src="/static/compare/slop-phone.png" alt="AI slop version on a phone" onerror="this.replaceWith(el('p','Screenshot not added yet'))"></div>
+  <div class="card"><h2>Engineered (this system)</h2>
+    <img src="/static/compare/engineered-desktop.png" alt="Engineered version on desktop" onerror="this.replaceWith(el('p','Screenshot not added yet'))">
+    <img src="/static/compare/engineered-phone.png" alt="Engineered version on a phone" onerror="this.replaceWith(el('p','Screenshot not added yet'))"></div>
+</div>
+{% endblock %}
+{% block script %}<script>loadNav();</script>{% endblock %}

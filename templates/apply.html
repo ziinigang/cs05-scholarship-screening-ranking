@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}My application{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>My scholarship application</h1>
+  <div id="status" aria-live="polite"></div>
+  <form id="f" novalidate>
+    <div class="row">
+      <div><label for="student_no">Student number</label><input id="student_no" required></div>
+      <div><label for="name">Full name</label><input id="name" required></div>
+    </div>
+    <div class="row">
+      <div><label for="gwa">GWA (1.00 best, 5.00 failing)</label><input id="gwa" inputmode="decimal" required></div>
+      <div><label for="income">Annual family income (PHP)</label><input id="income" inputmode="numeric" required></div>
+    </div>
+    <div class="row">
+      <div><label for="province">Province</label><select id="province" required><option value="">Loading provinces...</option></select></div>
+      <div><label for="municipality">City / municipality</label><input id="municipality" required></div>
+    </div>
+    <label for="essay_score">Essay or extracurricular score (0 to 100, optional)</label><input id="essay_score" inputmode="numeric">
+    <div id="msg" role="alert" aria-live="polite"></div>
+    <button id="save" type="submit">Submit application</button>
+    <button id="del" type="button" class="danger" hidden>Delete application</button>
+  </form>
+</div>
+{% endblock %}
+{% block script %}<script>
+const f = document.getElementById('f'), msg = document.getElementById('msg'), save = document.getElementById('save'), del = document.getElementById('del');
+const sel = document.getElementById('province');
+let mine = null;
+const FIELDS = ['student_no','name','gwa','income','province','municipality','essay_score'];
+
+async function loadProvinces() {
+  try {
+    const d = await api('/api/psgc/provinces');
+    sel.replaceChildren(el('option', 'Select province'), ...d.provinces.map(p => { const o = el('option', p); o.value = p; return o; }));
+  } catch (e) {            // API down: let the applicant type nothing blocked
+    const input = el('input'); input.id = 'province'; input.placeholder = 'Type your province'; input.required = true;
+    sel.replaceWith(input);
+    show(msg, 'Province list is unavailable, please type your province.', 'error');
+  }
+}
+
+async function load() {
+  const user = await loadNav();
+  if (!user) return location.href = '/login';
+  if (user.role !== 'applicant') return goHome(user);
+  await loadProvinces();
+  try {
+    mine = await api('/api/my-application');
+    FIELDS.forEach(k => { document.getElementById(k).value = mine[k] ?? ''; });
+    const s = document.getElementById('status');
+    s.replaceChildren(el('span', 'Status: ' + mine.status + (mine.rank ? ' | Rank #' + mine.rank + ' | Score ' + mine.score : '') + (mine.reason ? ' | ' + mine.reason : ''), 'badge'));
+    save.textContent = 'Save changes';
+    del.hidden = false;
+    if (mine.status !== 'pending') { FIELDS.forEach(k => document.getElementById(k).disabled = true); save.hidden = true; }
+  } catch (e) { if (e.status !== 404) show(msg, e.message, 'error'); }
+}
+
+f.addEventListener('submit', async (e) => {
+  e.preventDefault(); show(msg, '');
+  const body = {}; FIELDS.forEach(k => body[k] = document.getElementById(k).value.trim());
+  for (const k of ['student_no','name','gwa','income','province','municipality'])
+    if (!body[k]) return show(msg, 'Please fill in: ' + k.replace('_', ' ') + '.', 'error');
+  const gwa = Number(body.gwa);
+  if (Number.isNaN(gwa) || gwa < 1 || gwa > 5) return show(msg, 'GWA must be a number from 1.00 to 5.00.', 'error');
+  save.disabled = true;
+  try {
+    if (mine) await api('/api/applications/' + mine.id, { method: 'PUT', body });
+    else await api('/api/applications', { method: 'POST', body });
+    show(msg, 'Saved. The coordinator will rank applications soon.', 'ok');
+    await load();
+  } catch (err) { show(msg, err.message, 'error'); }
+  save.disabled = false;
+});
+
+del.addEventListener('click', async () => {
+  if (!confirm('Delete your application?')) return;
+  try { await api('/api/applications/' + mine.id, { method: 'DELETE' }); location.reload(); }
+  catch (err) { show(msg, err.message, 'error'); }
+});
+load();
+</script>{% endblock %}

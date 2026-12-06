@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+{% block content %}
+<div class="card" style="max-width:420px;margin:auto">
+  <h1>Login</h1>
+  <form id="f" novalidate>
+    <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+    <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+    <div id="msg" role="alert" aria-live="polite"></div>
+    <button id="go" type="submit">Login</button>
+  </form>
+  <p class="hint">No account? <a href="/register">Register as an applicant</a>.</p>
+</div>
+{% endblock %}
+{% block script %}<script>
+loadNav();
+const f = document.getElementById('f'), msg = document.getElementById('msg'), go = document.getElementById('go');
+f.addEventListener('submit', async (e) => {
+  e.preventDefault(); show(msg, '');
+  const email = document.getElementById('email').value.trim(), password = document.getElementById('password').value;
+  if (!email || !password) return show(msg, 'Enter your email and password.', 'error');
+  go.disabled = true; go.textContent = 'Signing in...';
+  try { goHome(await api('/api/auth/login', { method: 'POST', body: { email, password } })); }
+  catch (err) { show(msg, err.message, 'error'); go.disabled = false; go.textContent = 'Login'; }
+});
+</script>{% endblock %}

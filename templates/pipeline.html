@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Pipeline{% endblock %}
+{% block content %}
+<h1>Processing pipeline</h1>
+<div class="card"><h2>Stages</h2>
+<pre class="mermaid">
+flowchart LR
+  A[Acquire: CSV upload + stored applications] --> B[Validate]
+  B -->|valid| C[Clean]
+  B -->|invalid| X[Rejected with reason]
+  C --> D[Process: eligibility, weighted score, rank]
+  D --> E[(SQLite)]
+  E --> F[REST API /api/rankings]
+  F --> G[Committee dashboard]
+</pre></div>
+<div class="card"><h2>Last run <span id="run" class="hint"></span></h2>
+<div id="msg" role="alert" aria-live="polite"></div>
+<div class="table-wrap"><table><thead><tr><th>Stage</th><th>Status</th><th>In</th><th>Out</th><th>Rejected</th><th>Seconds</th></tr></thead><tbody id="body"></tbody></table></div>
+</div>
+<div class="card" id="runbox" hidden><h2>Run the pipeline</h2>
+<label for="file">Optional CSV of applications</label><input id="file" type="file" accept=".csv">
+<p class="hint">Without a file, the stored applications are re-scored and re-ranked.</p>
+<button id="runbtn">Run now</button><div id="rej"></div></div>
+{% endblock %}
+{% block script %}<script type="module">
+import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.esm.min.mjs';
+mermaid.initialize({ startOnLoad: true, theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default' });
+const msg = document.getElementById('msg'), body = document.getElementById('body');
+function render(stages) {
+  body.replaceChildren(...stages.map(s => { const tr = document.createElement('tr');
+    [s.stage, s.status, s.records_in, s.records_out, s.rejected, s.seconds].forEach(v => tr.append(el('td', String(v)))); return tr; }));
+}
+async function load() {
+  const user = await loadNav(); if (!user) return location.href = '/login';
+  if (user.role === 'applicant') return goHome(user);
+  document.getElementById('runbox').hidden = user.role !== 'coordinator';
+  try { const d = await api('/api/pipeline/runs'); document.getElementById('run').textContent = d.run_id || '(no run yet)'; render(d.stages); }
+  catch (e) { show(msg, e.message, 'error'); }
+}
+document.getElementById('runbtn').addEventListener('click', async (ev) => {
+  const b = ev.target; b.disabled = true; b.textContent = 'Running...'; show(msg, '');
+  const fd = new FormData(); const file = document.getElementById('file').files[0]; if (file) fd.append('file', file);
+  try {
+    const d = await api('/api/pipeline/run', { method: 'POST', body: fd });
+    document.getElementById('run').textContent = d.run_id; render(d.stages);
+    document.getElementById('rej').replaceChildren(...d.rejected.map(r => el('div', r.stage + ' | ' + r.student_no + ' | ' + r.reason, 'hint')));
+    show(msg, 'Pipeline finished. ' + d.rejected.length + ' row(s) rejected.', 'ok');
+  } catch (e) { show(msg, e.message, 'error'); }
+  b.disabled = false; b.textContent = 'Run now';
+});
+load();
+</script>{% endblock %}

@@ -1,0 +1,45 @@
+student_no,name,gwa,income,province,municipality,essay_score
+2026-0001,Miguel Flores,2.06,70000,Nueva Ecija,Cabanatuan City,78
+2026-0002,Camille Domingo,2.30,200000,La Union,San Fernando,92
+2026-0003,Camille Domingo,2.54,195000,Pangasinan,Urdaneta City,90
+2026-0004,Nicole Domingo,1.80,90000,Pangasinan,Dagupan City,72
+2026-0005,Jasmine Torres,2.47,85000,Tarlac,Tarlac City,60
+2026-0006,Alyssa Flores,2.49,85000,Nueva Ecija,Cabanatuan City,99
+2026-0007,Rafael Reyes,1.99,300000,Pangasinan,Calasiao,94
+2026-0008,Joshua Cruz,1.01,270000,Pangasinan,Urdaneta City,97
+2026-0009,Jasmine Flores,1.36,245000,Nueva Ecija,Cabanatuan City,68
+2026-0010,Angelica Mendoza,2.07,100000,Pangasinan,Urdaneta City,97
+2026-0011,Hannah Mendoza,1.62,105000,Pangasinan,Urdaneta City,93
+2026-0012,Trisha Santos,2.53,180000,Pangasinan,Calasiao,64
+2026-0013,Joshua Ramos,1.57,305000,Pangasinan,Lingayen,61
+2026-0014,Hannah Torres,1.52,155000,Pangasinan,Lingayen,88
+2026-0015,Mark Torres,2.52,240000,La Union,San Fernando,99
+2026-0016,Jasmine Villanueva,1.83,195000,Pangasinan,Binmaley,99
+2026-0017,Camille Villanueva,1.37,285000,La Union,San Fernando,64
+2026-0018,Juan Bautista,2.04,115000,Tarlac,Tarlac City,62
+2026-0019,Camille Navarro,2.21,120000,Pangasinan,Lingayen,90
+2026-0020,Jasmine Ramos,1.85,310000,Pangasinan,Lingayen,93
+2026-0021,Carlo Ramos,2.35,180000,Pangasinan,Binmaley,77
+2026-0022,Dennis Mendoza,2.39,180000,Tarlac,Tarlac City,79
+2026-0023,Joshua Cruz,1.42,215000,Pangasinan,Binmaley,86
+2026-0024,Camille Cruz,1.52,210000,Pangasinan,Urdaneta City,88
+2026-0025,Hannah Castillo,1.84,145000,Pangasinan,Dagupan City,66
+2026-0026,Rafael Santos,2.53,205000,Pangasinan,Calasiao,81
+2026-0027,Dennis Castillo,2.33,270000,Tarlac,Tarlac City,71
+2026-0028,Joshua Navarro,1.25,235000,Pangasinan,Lingayen,96
+2026-0029,Mark Villanueva,2.15,235000,Pangasinan,Calasiao,96
+2026-0030,Alyssa Ocampo,1.90,270000,Pangasinan,Calasiao,95
+2026-0031,Mark Castillo,1.42,195000,Pangasinan,Binmaley,70
+2026-0032,Juan Castillo,1.57,315000,Pangasinan,Dagupan City,71
+2026-0033,Hannah Garcia,1.44,80000,Pangasinan,Dagupan City,78
+2026-0034,Carlo Ocampo,1.41,60000,La Union,San Fernando,86
+2026-0035,Miguel Santos,1.09,135000,Pangasinan,Urdaneta City,61
+2026-0036,Mark Reyes,2.10,240000,Pangasinan,Urdaneta City,82
+2026-0037,Camille Villanueva,2.00,285000,La Union,San Fernando,99
+2026-0038,Trisha Garcia,1.97,250000,Pangasinan,Lingayen,89
+2026-0039,Mark Ramos,1.60,220000,Tarlac,Tarlac City,76
+2026-0040,Paolo Navarro,1.57,295000,Tarlac,Tarlac City,87
+2026-0101,,2.06,70000,Nueva Ecija,Cabanatuan City,78
+2026-0102,Camille Domingo,7.50,200000,La Union,San Fernando,92
+2026-0103,Camille Domingo,2.54,-500,Pangasinan,Urdaneta City,90
+2026-0004,Nicole Domingo,1.80,90000,Pangasinan,Dagupan City,72
