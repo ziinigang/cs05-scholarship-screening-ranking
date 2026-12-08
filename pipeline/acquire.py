@@ -23,9 +23,14 @@ class AcquireStage(PipelineStage):
                 raise AcquireError(f"Input file not found: {self.csv_path}") from exc
         if self.conn is not None:
             have = {str(r.get("student_no") or "").strip().lower() for r in rows}
-            for r in self.conn.execute(
-                    "SELECT student_no, name, gwa, income, province, municipality, essay_score"
-                    " FROM applications"):
-                if r["student_no"].lower() not in have:    # CSV row wins over the stored one
-                    rows.append(dict(r))
+            cursor = self.conn.execute(
+                "SELECT student_no, name, gwa, income, province, municipality, essay_score"
+                " FROM applications")
+            while True:                          # read the database 100 rows at a time
+                batch = cursor.fetchmany(100)
+                if not batch:
+                    break                        # no more rows, stop the loop
+                for r in batch:
+                    if r["student_no"].lower() not in have:    # CSV row wins over the stored one
+                        rows.append(dict(r))
         return rows
