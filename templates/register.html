@@ -1,25 +1,30 @@
 {% extends "base.html" %}
 {% block title %}Register{% endblock %}
 {% block content %}
-<div class="card" style="max-width:420px;margin:auto">
+<div class="card narrow">
   <h1>Create applicant account</h1>
   <form id="f" novalidate>
-    <label for="name">Full name</label><input id="name" autocomplete="name" required>
-    <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
-    <label for="password">Password</label><input id="password" type="password" autocomplete="new-password" minlength="8" required>
+    <label class="req" for="name">Full name</label><input id="name" autocomplete="name" required autofocus>
+    <label class="req" for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+    <label class="req" for="password">Password</label><input id="password" type="password" autocomplete="new-password" minlength="8" required>
     <div class="hint">At least 8 characters.</div>
-    <div id="msg" role="alert" aria-live="polite"></div>
+    <div id="msg" role="alert"></div>
     <button id="go" type="submit">Register</button>
   </form>
+  <p class="hint">Already registered? <a href="/login">Login</a>.</p>
 </div>
 {% endblock %}
 {% block script %}<script>
-loadNav();
+loadNav().then(u => { if (u) goHome(u); });
 const f = document.getElementById('f'), msg = document.getElementById('msg'), go = document.getElementById('go');
 f.addEventListener('submit', async (e) => {
   e.preventDefault(); show(msg, '');
-  const body = { name: document.getElementById('name').value, email: document.getElementById('email').value, password: document.getElementById('password').value };
-  if (body.password.length < 8) return show(msg, 'Password must be at least 8 characters.', 'error');
+  const body = { name: document.getElementById('name').value.trim(), email: document.getElementById('email').value.trim(), password: document.getElementById('password').value };
+  const problems = [];
+  if (!body.name) problems.push('your name');
+  if (!/^\S+@\S+\.\S+$/.test(body.email)) problems.push('a valid email');
+  if (body.password.length < 8) problems.push('a password of at least 8 characters');
+  if (problems.length) return show(msg, 'Please enter ' + problems.join(', ') + '.', 'error');
   go.disabled = true;
   try { goHome(await api('/api/auth/register', { method: 'POST', body })); }
   catch (err) { show(msg, err.message, 'error'); go.disabled = false; }

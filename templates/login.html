@@ -1,19 +1,19 @@
 {% extends "base.html" %}
 {% block title %}Login{% endblock %}
 {% block content %}
-<div class="card" style="max-width:420px;margin:auto">
+<div class="card narrow">
   <h1>Login</h1>
   <form id="f" novalidate>
-    <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
-    <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
-    <div id="msg" role="alert" aria-live="polite"></div>
+    <label class="req" for="email">Email</label><input id="email" type="email" autocomplete="username" required autofocus>
+    <label class="req" for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+    <div id="msg" role="alert"></div>
     <button id="go" type="submit">Login</button>
   </form>
   <p class="hint">No account? <a href="/register">Register as an applicant</a>.</p>
 </div>
 {% endblock %}
 {% block script %}<script>
-loadNav();
+loadNav().then(u => { if (u) goHome(u); });
 const f = document.getElementById('f'), msg = document.getElementById('msg'), go = document.getElementById('go');
 f.addEventListener('submit', async (e) => {
   e.preventDefault(); show(msg, '');

@@ -3,12 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Scholarship Screening{% endblock %}</title>
+<meta name="color-scheme" content="light dark">
+<title>{% block title %}Home{% endblock %} | Scholarship Screening</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
-<header><nav aria-label="Main"><span class="brand">Scholarship Screening and Ranking</span><span id="nav-links" style="display:contents"></span></nav></header>
-<main>{% block content %}{% endblock %}</main>
+<a class="skip" href="#main">Skip to content</a>
+<header><nav aria-label="Main">
+  <a class="brand" href="/">Scholarship Screening &amp; Ranking</a>
+  <span id="nav-links"></span>
+</nav></header>
+<main id="main">
+<noscript><div class="card">This system needs JavaScript. Please enable it and reload the page.</div></noscript>
+{% block content %}{% endblock %}
+</main>
+<footer>ELEC4 Python Case Study &middot; Scholarship Application Screening and Ranking</footer>
 <script src="/static/js/app.js"></script>
 {% block script %}{% endblock %}
 </body>
