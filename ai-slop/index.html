@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scholarship Application Form</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #f0f4f8;
+            padding: 30px 15px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: auto;
+            background: white;
+            padding: 35px;
+            border-radius: 12px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: #163b70;
+            font-size: 26px;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #777;
+            font-size: 14px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 15px;
+            outline: none;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            border-color: #2563eb;
+            box-shadow: 0 0 4px rgba(37,99,235,0.3);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 150px;
+        }
+
+        .submit-btn {
+            width: 100%;
+            padding: 14px;
+            background: #163b70;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .submit-btn:hover {
+            background: #24559a;
+        }
+
+        .note {
+            font-size: 12px;
+            color: #888;
+            margin-top: 15px;
+            text-align: center;
+        }
+
+        #message {
+            display: none;
+            margin-top: 15px;
+            padding: 12px;
+            background: #e0f2e9;
+            color: #166534;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 25px 20px;
+            }
+
+            .header h1 {
+                font-size: 22px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="header">
+        <h1>Scholarship Application</h1>
+        <p>Complete the form below to apply for our scholarship program.</p>
+    </div>
+
+    <form id="scholarshipForm">
+
+        <div class="form-group">
+            <label for="name">Full Name</label>
+            <input
+                type="text"
+                id="name"
+                name="name"
+                placeholder="Enter your full name"
+                required>
+        </div>
+
+        <div class="form-group">
+            <label for="gwa">General Weighted Average (GWA)</label>
+            <input
+                type="number"
+                id="gwa"
+                name="gwa"
+                placeholder="e.g. 1.25"
+                min="1"
+                max="5"
+                step="0.01"
+                required>
+        </div>
+
+        <div class="form-group">
+            <label for="income">Monthly Family Income (₱)</label>
+            <input
+                type="number"
+                id="income"
+                name="income"
+                placeholder="Enter monthly family income"
+                min="0"
+                required>
+        </div>
+
+        <div class="form-group">
+            <label for="province">Province</label>
+            <select id="province" name="province" required>
+                <option value="">Select your province</option>
+                <option>Abra</option>
+                <option>Apayao</option>
+                <option>Benguet</option>
+                <option>Ifugao</option>
+                <option>Kalinga</option>
+                <option>Mountain Province</option>
+                <option>Ilocos Norte</option>
+                <option>Ilocos Sur</option>
+                <option>La Union</option>
+                <option>Pangasinan</option>
+                <option>Bataan</option>
+                <option>Bulacan</option>
+                <option>Nueva Ecija</option>
+                <option>Pampanga</option>
+                <option>Tarlac</option>
+                <option>Zambales</option>
+                <option>Aurora</option>
+                <option>Other</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="essay">Personal Essay</label>
+            <textarea
+                id="essay"
+                name="essay"
+                placeholder="Why do you deserve this scholarship? Tell us about your goals, achievements, and financial needs..."
+                required></textarea>
+        </div>
+
+        <button type="submit" class="submit-btn">
+            Submit Application
+        </button>
+
+        <p class="note">
+            Please ensure all information is accurate before submitting.
+        </p>
+
+        <div id="message">
+            Your application has been submitted successfully!
+        </div>
+
+    </form>
+</div>
+
+<script>
+    document.getElementById("scholarshipForm")
+        .addEventListener("submit", function(event) {
+
+        event.preventDefault();
+
+        const gwa = parseFloat(document.getElementById("gwa").value);
+
+        if (gwa < 1 || gwa > 5) {
+            alert("Please enter a valid GWA between 1.00 and 5.00.");
+            return;
+        }
+
+        document.getElementById("message").style.display = "block";
+
+        this.reset();
+    });
+</script>
+
+</body>
+</html>
