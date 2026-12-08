@@ -17,9 +17,9 @@ async function api(path, options = {}) {
   return data;
 }
 
-function show(el, text, kind) {            // kind: 'error' | 'ok' | '' (hides)
-  el.textContent = text || '';
-  el.className = text ? 'msg ' + kind : '';
+function show(node, text, kind) {          // kind: 'error' | 'ok' | '' (hides)
+  node.textContent = text || '';
+  node.className = text ? 'msg ' + kind : '';
 }
 
 function el(tag, text, cls) {
@@ -33,16 +33,25 @@ async function loadNav() {
   const nav = document.getElementById('nav-links');
   let user = null;
   try { user = await api('/api/auth/me'); } catch (e) { user = null; }
-  const add = (href, label) => { const a = el('a', label); a.href = href; nav.appendChild(a); };
+  nav.replaceChildren();                   // clear old links so repeated calls never duplicate them
+  const add = (href, label) => {
+    const a = el('a', label); a.href = href;
+    if (href === location.pathname) a.setAttribute('aria-current', 'page');
+    nav.appendChild(a);
+  };
   if (!user) { add('/login', 'Login'); add('/register', 'Register'); }
-  else {
-    if (user.role === 'applicant') add('/apply', 'My application');
-    else { add('/dashboard', 'Rankings'); add('/pipeline', 'Pipeline'); }
-    const out = el('button', 'Logout (' + user.name + ')', 'secondary');
-    out.addEventListener('click', async () => { await api('/api/auth/logout', { method: 'POST' }); location.href = '/login'; });
+  else if (user.role === 'applicant') add('/apply', 'My application');
+  else { add('/dashboard', 'Rankings'); add('/pipeline', 'Pipeline'); }
+  add('/architecture', 'Architecture'); add('/compare', 'Compare');
+  if (user) {
+    const out = el('button', 'Logout', 'secondary');
+    out.title = 'Signed in as ' + user.name;
+    out.addEventListener('click', async () => {
+      try { await api('/api/auth/logout', { method: 'POST' }); } catch (e) { /* leave anyway */ }
+      location.href = '/login';
+    });
     nav.appendChild(out);
   }
-  add('/architecture', 'Architecture'); add('/compare', 'Compare');
   return user;
 }
 

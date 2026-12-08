@@ -14,7 +14,7 @@ flowchart LR
   F --> G[Committee dashboard]
 </pre></div>
 <div class="card"><h2>Last run <span id="run" class="hint"></span></h2>
-<div id="msg" role="alert" aria-live="polite"></div>
+<div id="msg" role="alert"></div>
 <div class="table-wrap"><table><thead><tr><th>Stage</th><th>Status</th><th>In</th><th>Out</th><th>Rejected</th><th>Seconds</th></tr></thead><tbody id="body"></tbody></table></div>
 </div>
 <div class="card" id="runbox" hidden><h2>Run the pipeline</h2>
@@ -27,8 +27,16 @@ import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.es
 mermaid.initialize({ startOnLoad: true, theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default' });
 const msg = document.getElementById('msg'), body = document.getElementById('body');
 function render(stages) {
-  body.replaceChildren(...stages.map(s => { const tr = document.createElement('tr');
-    [s.stage, s.status, s.records_in, s.records_out, s.rejected, s.seconds].forEach(v => tr.append(el('td', String(v)))); return tr; }));
+  if (!stages || !stages.length) {
+    const tr = document.createElement('tr'); const td = el('td', 'No run yet.'); td.colSpan = 6; tr.append(td);
+    body.replaceChildren(tr); return;
+  }
+  body.replaceChildren(...stages.map(s => {
+    const tr = document.createElement('tr');
+    const status = el('td'); status.append(el('span', s.status, 'badge ' + (s.status === 'done' ? 'ok' : 'bad')));
+    tr.append(el('td', s.stage), status, el('td', String(s.records_in)), el('td', String(s.records_out)), el('td', String(s.rejected)), el('td', String(s.seconds)));
+    return tr;
+  }));
 }
 async function load() {
   const user = await loadNav(); if (!user) return location.href = '/login';
