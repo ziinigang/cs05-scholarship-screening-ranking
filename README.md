@@ -76,9 +76,24 @@ flowchart LR
     F --> G[Committee dashboard]
 ```
 
-Stage details (input, output) are in `docs/pipeline.md`. Run: `python -m pipeline.run`.
+Run: `python -m pipeline.run`. Stage details (file, input, output) are in `docs/pipeline.md`.
 
-Scoring: GWA 50%, family income 30%, residency 10%, essay 10% (`config.WEIGHTS`). Eligible if GWA ≤ 2.00 and income ≤ PHP 250,000. Ties: lower income, then earlier submission.
+| Stage | What it does |
+|---|---|
+| Acquire | Reads the CSV and also re-reads applications already stored in the database. A CSV row wins over a stored row with the same student number. |
+| Validate | Rejects a row with a clear reason: missing required field, GWA not 1.00 to 5.00, negative income, or essay score not 0 to 100. |
+| Clean | Trims and normalizes text and rejects duplicate student numbers. |
+| Process | Applies the eligibility rules, computes the weighted score and ranks eligible applicants. Ineligible applicants are kept with a reason but get no rank. |
+| Store | Saves the rows to SQLite (upsert by student number) and the per-stage log to `pipeline_runs`. |
+
+Every stage records records in, records out, rejected rows, status and run time. Rejected rows are returned with the stage name and reason.
+
+**Scoring:** GWA 50%, family income 30%, residency 10%, essay 10% (`config.WEIGHTS`).
+
+**Eligibility:** GWA of 2.00 or lower and family income of PHP 250,000 or lower.
+
+**Ties:** lower family income first, then earlier in the input order (submission order).
+
 
 ## 7. Course topics map (J)
 
@@ -87,7 +102,7 @@ Scoring: GWA 50%, family income 30%, residency 10%, essay 10% (`config.WEIGHTS`)
 | Variables, arithmetic operators, comments | `models/criteria.py` `GWACriterion.score`, `IncomeCriterion.score`; `pipeline/process.py` `compute_score` |
 | Strings and string methods | `pipeline/clean.py` `CleanStage.run` (`strip`, `split`, `title`) |
 | Selection (if, elif, else) | `pipeline/validate.py` `check_row`; `pipeline/process.py` `eligibility_reason` |
-| Loops (for, while, break, continue) | `pipeline/clean.py` (`for` + `continue`); TODO add a `while`/`break` example, e.g. retry loop in a service |
+| Loops (for, while, break, continue) | `pipeline/clean.py` (`for` + `continue`); `pipeline/acquire.py` `AcquireStage.run` (`while True` reads the database in batches of 100 and `break`s when there are no more rows)  |
 | Lists, tuples, dictionaries | `pipeline/` stages pass lists of dicts; `config.WEIGHTS`; `routes/application_routes.py` `_clean_fields` returns a tuple |
 | Functions and modules | One function/class per stage in `pipeline/`; code split into packages |
 | Sets | `pipeline/clean.py` (`seen` set for duplicates); `config.TARGET_PROVINCES` |
@@ -246,15 +261,24 @@ ERD: **TODO** (screenshot or diagram).
 
 ## 13. Testing (J)
 
-`python -m unittest discover -s tests -v`
+Run all tests: `python -m unittest discover -s tests -v`
 
-Covers every pipeline stage (positive, negative, boundary), class methods including overridden ones, every custom exception, API endpoints with the Flask test client, and PSGC/email with `unittest.mock.patch`.
+Result: **52 tests, all passing**. Saved output: `docs/test-results.txt`.
 
-Save output:
+| Test file | Covers |
+|---|---|
+| `test_pipeline.py` | Every stage: positive, negative and boundary cases (GWA 1.00/5.00, GWA 2.00 vs 2.01), duplicates, ranking and income tie-break, missing file, overridden `run()` |
+| `test_models_criteria.py` | Scoring classes and overridden `score()`, recursion in `total_weight`, access modifiers |
+| `test_api.py`, `test_auth_applicant_api.py` | API endpoints with Flask's test client: login, roles (401/403/404/409), applicant workflow, pipeline run |
+| `test_services.py` | PSGC and email calls, mocked with `unittest.mock.patch` (success, timeout, bad payload, failure) |
+| `test_db_seed.py` | At least 20 users per role, 20 records per main table, hashed passwords, seed can run twice |
 
-`python -m unittest discover -s tests -v 2> docs/test-results.txt`
+Every custom exception is tested through the pipeline and service tests.
 
-Screenshot: **TODO**.
+Save output: `python -m unittest discover -s tests -v 2> docs/test-results.txt`
+
+Screenshot: `docs/screenshots/test-results.png`.
+
 
 ## 14. Deployment (D)
 
