@@ -64,8 +64,15 @@ ol{margin:.3rem 0 0;padding-left:1.3rem}
 <div class="item simulated">Resend email API<small>simulated until EMAIL_API_KEY is set</small></div>
 <div class="item planned">Payments<small>not needed for this case study</small></div></div></div>
 
-<h2>Build and deployment pipeline</h2><b><a href="https://cs05-scholarship-screening-ranking.onrender.com" target="_blank" rel="noopener noreferrer">Live URL (Render)</a></b>
-<div class="card"><div class="flow"><b>Local development</b>→<b>GitHub (pull requests)</b>→<b>Render build: pip install -r requirements.txt</b>→</div></div>
+<h2>Build and deployment pipeline</h2>
+<div class="card">
+  <div class="flow">
+    <b>Local development</b>→
+    <b>GitHub (pull requests)</b>→
+    <b>Render build: pip install -r requirements.txt</b>→
+    <b><a href="https://cs05-scholarship-screening-ranking.onrender.com" target="_blank" rel="noopener noreferrer">Live URL (Render)</a></b>
+  </div>
+</div>
 
 <h2>Processing pipeline</h2>
 <div class="card"><div class="flow"><b>Acquire</b>→<b>Validate</b>→<b>Clean</b>→<b>Process</b>→<b>Store</b>→<b>REST API</b>→<b>Dashboard</b></div>
@@ -85,12 +92,14 @@ ol{margin:.3rem 0 0;padding-left:1.3rem}
 <li>The committee opens the dashboard (<code>GET /api/rankings</code>) and saves a decision with <code>POST /api/evaluations</code>.</li>
 <li>The decision and an audit-log row are written; the coordinator can send a result notice.</li></ol></div>
 
-<h2>Build and deployment pipeline</h2>
+<h2>Not built yet</h2>
 <div class="card">
-<div class="flow">
-<b>Local development</b>→
-<b>GitHub (pull requests)</b>→
-<b>Render build: pip install -r requirements.txt</b>→
-<b><a href="https://cs05-scholarship-screening-ranking.onrender.com" target="_blank" rel="noopener noreferrer">Live URL (Render)</a></b>
+  <ul>
+    <li>Real email sending (needs a Resend key); notices are simulated for now.</li>
+    <li>Payments: not required for this case study.</li>
+  </ul>
 </div>
-</div>
+
+</main>
+</body>
+</html>
