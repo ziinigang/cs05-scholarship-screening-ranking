@@ -1,3 +1,4 @@
+
 # Scholarship Application Screening and Ranking
 
 > ELEC4-B Group 2 · CS-05 · Pangasinan State University · BSIT IV · SY 2026-2027  
@@ -134,18 +135,18 @@ The weights are defined in `config.WEIGHTS`.
 
 | Topic | File and function |
 |---|---|
-| Variables, arithmetic operators, and comments | `models/criteria.py`, `GWACriterion.score`, `IncomeCriterion.score`; `pipeline/process.py`, `compute_score` |
+| Variables, arithmetic operators, and comments | `models/criteria.py`, scoring methods of `GWACriterion`, `IncomeCriterion`, `ResidencyCriterion`, and `EssayCriterion`; `pipeline/process.py`, `compute_score` |
 | Strings and string methods | `pipeline/clean.py`, `CleanStage.run` |
 | Selection statements | `pipeline/validate.py`, `check_row`; `pipeline/process.py`, `eligibility_reason` |
 | Loops | `pipeline/clean.py`; `pipeline/acquire.py`, `AcquireStage.run` |
-| Lists, tuples, and dictionaries | Pipeline stages, `config.WEIGHTS`, and `routes/application_routes.py` |
+| Lists, tuples, and dictionaries | Pipeline stages, `config.WEIGHTS`, `config.REQUIRED_FIELDS`, and `routes/application_routes.py` |
 | Functions and modules | Functions and classes in the `pipeline/` package |
 | Sets | `pipeline/clean.py`, duplicate checking; `config.TARGET_PROVINCES` |
 | Exceptions | `pipeline/exceptions.py` and exception handling in the pipeline |
 | File I/O | `pipeline/acquire.py` for CSV reading; `scripts/seed.py` for CSV writing |
 | Recursion | `models/criteria.py`, `total_weight` |
-| Classes, objects, constructors, and access modifiers | `models/applicant.py` |
-| Inheritance and polymorphism | `pipeline/base.py` and `models/criteria.py` |
+| Classes, objects, and constructors | `models/applicant.py`, `Applicant`; `models/criteria.py`, `Criterion` and its subclasses |
+| Inheritance and polymorphism | `models/criteria.py`, `Criterion` and its subclasses overriding `score()`; `pipeline/base.py`, `PipelineStage` |
 | Git and GitHub | This project repository |
 
 ## 8. RESTful API (Z)
@@ -463,10 +464,10 @@ These tools were used to help generate code suggestions, assist with debugging, 
 
 The group reviewed, tested, and modified AI-generated suggestions and outputs to make sure they met the project requirements and worked as intended. The group takes full responsibility for the final implementation and submitted work.
 
-## 17. Contributors (D)
+## 17. Contributors
 
 | Name | GitHub | Contributions |
 |---|---|---|
-| Danica Aballe Cabuay | [@danieclarence](https://github.com/danieclarence) | Project leadership, repository coordination, database, seed data, deployment, architecture documentation, and Render deployment fix (PR #4 and PR #5) |
-| Joseph Jr. Ramos Molina | [@jooo-zip](https://github.com/jooo-zip) | Pipeline, scoring, automated tests, and Mermaid pipeline diagram |
-| Zheena Collene Velarde Molano | [@ziinigang](https://github.com/ziinigang) | Repository creation, API, login, front end, external APIs, and AI slop comparison |
+| Danica Aballe Cabuay | [@danieclarence](https://github.com/danieclarence) | Database development, seed data, deployment configuration, architecture documentation, and Render deployment fix (PR #4 and PR #5) |
+| Joseph Jr. Ramos Molina | [@jooo-zip](https://github.com/jooo-zip) | Pipeline development, scoring system, automated tests, and Mermaid pipeline diagram |
+| Zheena Collene Velarde Molano | [@ziinigang](https://github.com/ziinigang) | GitHub repository creation, API development, login functionality, front-end development, external API integration, AI slop comparison, and AI usage documentation |
