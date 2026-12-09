@@ -29,7 +29,7 @@ ol{margin:.3rem 0 0;padding-left:1.3rem}
 <p>ELEC4-B Group 2 (CS-05), PSU BSIT IV, SY 2026-2027. Applicants submit their GWA, family income and residency. A Python pipeline validates and cleans the data, applies the eligibility rules, computes a weighted score and ranks everyone. The committee reviews the ranked list and records decisions that are kept in an audit trail.</p>
 <div class="card"><div class="legend" aria-label="Status legend">
 <span class="live" style="border-left:5px solid var(--live)">Live: built and running</span>
-<span style="border-left:5px solid var(--inactive)">Inactive: set up, not switched on</span>
+<span class="inactive" style="border-left:5px solid var(--inactive)">Inactive: set up, not switched on</span>
 <span style="border-left:5px solid var(--sim)">Simulated: works without the real service</span>
 <span style="border-left:5px dashed var(--plan)">Planned: not built yet</span></div></div>
 
@@ -40,7 +40,7 @@ ol{margin:.3rem 0 0;padding-left:1.3rem}
 <div class="item live">Coordinator<small>runs pipeline, uploads CSV, sends notices</small></div></div></div>
 <div class="link">HTTPS</div>
 <div class="card layer"><b>Hosting and delivery</b><div class="items">
-<div class="item planned">Render free web service<small>gunicorn wsgi:app (update to Live after deploy)</small></div>
+<div class="item live">Render free web service<small>Successfully deployed and running on Render</small></div>
 <div class="item live">GitHub repository<small>source, pull requests</small></div></div></div>
 <div class="link">HTML, CSS, JavaScript</div>
 <div class="card layer"><b>Frontend</b><div class="items">
@@ -64,8 +64,8 @@ ol{margin:.3rem 0 0;padding-left:1.3rem}
 <div class="item simulated">Resend email API<small>simulated until EMAIL_API_KEY is set</small></div>
 <div class="item planned">Payments<small>not needed for this case study</small></div></div></div>
 
-<h2>Build and deployment pipeline</h2>
-<div class="card"><div class="flow"><b>Local development</b>→<b>GitHub (pull requests)</b>→<b>Render build: pip install -r requirements.txt</b>→<b>Live URL (planned)</b></div></div>
+<h2>Build and deployment pipeline</h2><b><a href="https://cs05-scholarship-screening-ranking.onrender.com" target="_blank" rel="noopener noreferrer">Live URL (Render)</a></b>
+<div class="card"><div class="flow"><b>Local development</b>→<b>GitHub (pull requests)</b>→<b>Render build: pip install -r requirements.txt</b>→</div></div>
 
 <h2>Processing pipeline</h2>
 <div class="card"><div class="flow"><b>Acquire</b>→<b>Validate</b>→<b>Clean</b>→<b>Process</b>→<b>Store</b>→<b>REST API</b>→<b>Dashboard</b></div>
@@ -85,6 +85,12 @@ ol{margin:.3rem 0 0;padding-left:1.3rem}
 <li>The committee opens the dashboard (<code>GET /api/rankings</code>) and saves a decision with <code>POST /api/evaluations</code>.</li>
 <li>The decision and an audit-log row are written; the coordinator can send a result notice.</li></ol></div>
 
-<h2>Not built yet</h2>
-<div class="card"><ul><li>Live deployment URL (Render) and the live status of that step.</li><li>Real email sending (needs a Resend key); notices are simulated for now.</li><li>Payments: not required for this case study.</li></ul></div>
-</main></body></html>
+<h2>Build and deployment pipeline</h2>
+<div class="card">
+<div class="flow">
+<b>Local development</b>→
+<b>GitHub (pull requests)</b>→
+<b>Render build: pip install -r requirements.txt</b>→
+<b><a href="https://cs05-scholarship-screening-ranking.onrender.com" target="_blank" rel="noopener noreferrer">Live URL (Render)</a></b>
+</div>
+</div>
