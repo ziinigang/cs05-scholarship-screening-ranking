@@ -1,7 +1,8 @@
 
 # Scholarship Application Screening and Ranking
 
-> ELEC4-B Group 2 · CS-05 · Pangasinan State University · BSIT IV · SY 2026-2027  
+> Pangasinan State University · BS Information Technology IV-B · ELEC 4 (Python) · CS-05 · Group 2 · SY 2026-2027
+>
 > Section owners: **D** = Danica, **J** = Joseph, **Z** = Zheena.
 
 ## 1. Title, description, and live URL (D)
@@ -250,7 +251,7 @@ The rankings response above shows two example records.
 | API | Link | Used for | API Key |
 |---|---|---|---|
 | PSGC | https://psgc.gitlab.io/api/ | Province dropdown and residency checking; cached for 24 hours with a 5-second timeout | No |
-| Resend | https://resend.com/docs | Result email notifications; 8-second timeout; simulated when `EMAIL_API_KEY` is empty | Yes, stored in `.env` |
+| Resend | https://resend.com/docs | Result email notifications; 8-second timeout; simulated when `EMAIL_API_KEY` is empty | Optional, configured through environment variables |
 
 **Payments:** Not used in this project.
 
@@ -389,7 +390,7 @@ Saved output: `docs/test-results.txt`.
 | Test file | Covers |
 |---|---|
 | `test_pipeline.py` | Pipeline stages, validation, boundary cases, duplicates, ranking, income tie-breaks, missing files, and overridden methods |
-| `test_models_criteria.py` | Scoring classes, recursion, and access modifiers |
+| `test_models_criteria.py` | Scoring classes, recursion, and protected/private attribute conventions |
 | `test_api.py`, `test_auth_applicant_api.py` | API endpoints, login, role permissions, applicant workflow, and pipeline execution |
 | `test_services.py` | PSGC and email API calls, including success, timeout, invalid payload, and failure cases |
 | `test_db_seed.py` | Sample users, database records, hashed passwords, and repeated seeding |
