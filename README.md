@@ -1,23 +1,26 @@
-
 # Scholarship Application Screening and Ranking
 
 > ELEC4-B Group 2 · CS-05 · Pangasinan State University · BSIT IV · SY 2026-2027  
-> Section owners: **D** = Danica, **J** = Joseph, **Z** = Zheena. Replace every TODO before presenting.
+> Section owners: **D** = Danica, **J** = Joseph, **Z** = Zheena.
 
-## 1. Title, description, live URL (D)
+## 1. Title, description, and live URL (D)
 
-Python/Flask system that screens scholarship applications against eligibility rules, scores them with a weighted formula and ranks them for a committee.
+The Scholarship Application Screening and Ranking System is a Python/Flask web application that screens scholarship applications against eligibility rules, calculates weighted scores, and ranks applicants for the scholarship committee.
 
-- Live URL: **TODO (after deploying on Render)**
-- Repository: **TODO**
+- **Live URL:** https://cs05-scholarship-screening-ranking.onrender.com
+- **Repository:** https://github.com/ziinigang/cs05-scholarship-screening-ranking
 
-## 2. Problem statement, objectives, intended users (D)
+## 2. Problem statement, objectives, and intended users (D)
 
-**Problem.** Scholarship committees screen hundreds of applications by hand, which is slow and inconsistent.
+**Problem.** Scholarship committees screen hundreds of applications manually, which can be slow and inconsistent.
 
-**Objectives.** (1) Collect applications online; (2) apply the same eligibility rules to everyone; (3) compute a transparent weighted score and a ranked list; (4) keep an audit trail of committee decisions.
+**Objectives.**
+1. Collect scholarship applications online.
+2. Apply the same eligibility rules to all applicants.
+3. Calculate transparent weighted scores and generate a ranked list.
+4. Maintain an audit trail of committee decisions.
 
-**Users.** Applicants, committee members, coordinator.
+**Intended users.** Applicants, committee members, and coordinators.
 
 ## 3. Features (Z)
 
@@ -54,15 +57,32 @@ The system includes the following features:
 
 ## 4. Tech stack (D)
 
-Python 3.11+, Flask 3.0.3, SQLite, HTML/CSS/JavaScript with Jinja templates, unittest, gunicorn, hosted on Render.
+- Python 3.11+
+- Flask 3.0.3
+- SQLite
+- HTML, CSS, and JavaScript
+- Jinja templates
+- unittest
+- Gunicorn 22.0.0
+- Render hosting
 
-Installed Python modules (match `requirements.txt`; confirm with `pip list`): Flask==3.0.3, gunicorn==22.0.0, requests==2.32.3 (plus their dependencies, e.g. Werkzeug, Jinja2).
+The installed Python packages are listed in `requirements.txt`.
 
 ## 5. System architecture (D)
 
-Open `/architecture` on the live site or `docs/architecture.html`. Layers: Users → Hosting → Frontend → Backend → Data → External APIs.
+The system architecture can be viewed through the `/architecture` page on the live website or in `docs/architecture.html`.
+
+The system is organized into the following layers:
+
+**Users → Hosting → Frontend → Backend → Data → External APIs**
+
+The architecture documentation also presents the application's deployment setup, database structure, and external API connections.
 
 ## 6. Pipeline (J)
+
+The system uses a multi-stage pipeline to validate, process, score, and rank scholarship applications.
+
+### Pipeline Flowchart
 
 ```mermaid
 flowchart LR
@@ -76,67 +96,95 @@ flowchart LR
     F --> G[Committee dashboard]
 ```
 
-Run: `python -m pipeline.run`. Stage details (file, input, output) are in `docs/pipeline.md`.
+**Run the pipeline:**
+
+```bash
+python -m pipeline.run
+```
+
+Stage details are available in `docs/pipeline.md`.
 
 | Stage | What it does |
 |---|---|
-| Acquire | Reads the CSV and also re-reads applications already stored in the database. A CSV row wins over a stored row with the same student number. |
-| Validate | Rejects a row with a clear reason: missing required field, GWA not 1.00 to 5.00, negative income, or essay score not 0 to 100. |
+| Acquire | Reads the CSV and applications already stored in the database. A CSV row takes priority over a stored row with the same student number. |
+| Validate | Rejects rows with missing required fields, GWA outside 1.00 to 5.00, negative income, or essay scores outside 0 to 100. |
 | Clean | Trims and normalizes text and rejects duplicate student numbers. |
-| Process | Applies the eligibility rules, computes the weighted score and ranks eligible applicants. Ineligible applicants are kept with a reason but get no rank. |
-| Store | Saves the rows to SQLite (upsert by student number) and the per-stage log to `pipeline_runs`. |
+| Process | Applies eligibility rules, calculates weighted scores, and ranks eligible applicants. Ineligible applicants are kept with a reason but receive no rank. |
+| Store | Saves records to SQLite and records the per-stage log in `pipeline_runs`. |
 
-Every stage records records in, records out, rejected rows, status and run time. Rejected rows are returned with the stage name and reason.
+Every stage records the number of records received, processed, and rejected, along with its status and runtime. Rejected rows include the stage name and reason.
 
-**Scoring:** GWA 50%, family income 30%, residency 10%, essay 10% (`config.WEIGHTS`).
+**Scoring weights:**
 
-**Eligibility:** GWA of 2.00 or lower and family income of PHP 250,000 or lower.
+- GWA: 50%
+- Family income: 30%
+- Residency: 10%
+- Essay: 10%
 
-**Ties:** lower family income first, then earlier in the input order (submission order).
+The weights are defined in `config.WEIGHTS`.
 
+**Eligibility requirements:**
+
+- GWA of 2.00 or lower.
+- Family income of PHP 250,000 or lower.
+
+**Tie-breaking rule:** Applicants with lower family income are prioritized. If applicants still have the same result, the earlier input order is used.
 
 ## 7. Course topics map (J)
 
 | Topic | File and function |
 |---|---|
-| Variables, arithmetic operators, comments | `models/criteria.py` `GWACriterion.score`, `IncomeCriterion.score`; `pipeline/process.py` `compute_score` |
-| Strings and string methods | `pipeline/clean.py` `CleanStage.run` (`strip`, `split`, `title`) |
-| Selection (if, elif, else) | `pipeline/validate.py` `check_row`; `pipeline/process.py` `eligibility_reason` |
-| Loops (for, while, break, continue) | `pipeline/clean.py` (`for` + `continue`); `pipeline/acquire.py` `AcquireStage.run` (`while True` reads the database in batches of 100 and `break`s when there are no more rows)  |
-| Lists, tuples, dictionaries | `pipeline/` stages pass lists of dicts; `config.WEIGHTS`; `routes/application_routes.py` `_clean_fields` returns a tuple |
-| Functions and modules | One function/class per stage in `pipeline/`; code split into packages |
-| Sets | `pipeline/clean.py` (`seen` set for duplicates); `config.TARGET_PROVINCES` |
-| Exceptions | `pipeline/exceptions.py`; raised in `validate.py`, caught in `ValidateStage.run`, shown by the API as `{"error": ...}` |
-| File I/O | `pipeline/acquire.py` (read CSV); `scripts/seed.py` (write CSV) |
-| Recursion | `models/criteria.py` `total_weight` (base case: node with no children) |
-| Classes, objects, constructors, access modifiers | `models/applicant.py` (`_gwa`, `__income`) |
-| Inheritance and polymorphism | `pipeline/base.py` `PipelineStage` (subclasses override `run`); `models/criteria.py` `Criterion` (subclasses override `score`) |
-| Git and GitHub | This repository |
+| Variables, arithmetic operators, and comments | `models/criteria.py`, `GWACriterion.score`, `IncomeCriterion.score`; `pipeline/process.py`, `compute_score` |
+| Strings and string methods | `pipeline/clean.py`, `CleanStage.run` |
+| Selection statements | `pipeline/validate.py`, `check_row`; `pipeline/process.py`, `eligibility_reason` |
+| Loops | `pipeline/clean.py`; `pipeline/acquire.py`, `AcquireStage.run` |
+| Lists, tuples, and dictionaries | Pipeline stages, `config.WEIGHTS`, and `routes/application_routes.py` |
+| Functions and modules | Functions and classes in the `pipeline/` package |
+| Sets | `pipeline/clean.py`, duplicate checking; `config.TARGET_PROVINCES` |
+| Exceptions | `pipeline/exceptions.py` and exception handling in the pipeline |
+| File I/O | `pipeline/acquire.py` for CSV reading; `scripts/seed.py` for CSV writing |
+| Recursion | `models/criteria.py`, `total_weight` |
+| Classes, objects, constructors, and access modifiers | `models/applicant.py` |
+| Inheritance and polymorphism | `pipeline/base.py` and `models/criteria.py` |
+| Git and GitHub | This project repository |
 
 ## 8. RESTful API (Z)
 
-All errors use `{"error": "message"}`. Roles: A = applicant, M = committee, C = coordinator.
+All errors use the following general format:
+
+```json
+{
+  "error": "message"
+}
+```
+
+**User roles:**
+- A = Applicant
+- M = Committee member
+- C = Coordinator
+
+### API Endpoints
 
 | Method | Path | Description | Body | Role |
 |---|---|---|---|---|
-| POST | /api/auth/register | Create applicant account (201) | name, email, password | public |
-| POST | /api/auth/login | Login (200, 400, 401) | email, password | public |
-| POST | /api/auth/logout | Logout (204) | none | any |
-| GET | /api/auth/me | Current user | none | any |
-| GET | /api/psgc/provinces | Province list (503 if API down) | none | any |
-| POST | /api/applications | Submit application (201, 400, 409) | student_no, name, gwa, income, province, municipality, essay_score | A |
-| GET | /api/my-application | Own application | none | A |
-| PUT | /api/applications/:id | Edit own pending application | same as POST | A |
-| DELETE | /api/applications/:id | Delete (204, 403, 404) | none | A (own), C |
-| GET | /api/applications | List, `?status=` filter | none | M, C |
-| GET | /api/applications/:id | One application | none | M, C |
-| GET | /api/rankings | Ranked eligible applicants | none | M, C |
-| POST | /api/evaluations | Record decision (201, 400, 404) | application_id, decision, remarks | M |
-| GET | /api/evaluations | Recent decisions | none | M, C |
-| POST | /api/applications/:id/notify | Send result notice (502 if email down) | email | C |
-| POST | /api/pipeline/run | Re-score and re-rank; optional CSV `file` upload | multipart | C |
-| GET | /api/pipeline/runs | Last run per stage | none | M, C |
-| GET | /api/health | Health check | none | public |
+| POST | `/api/auth/register` | Create applicant account | name, email, password | Public |
+| POST | `/api/auth/login` | Log in | email, password | Public |
+| POST | `/api/auth/logout` | Log out | None | Any |
+| GET | `/api/auth/me` | Get current user | None | Any |
+| GET | `/api/psgc/provinces` | Get province list | None | Any |
+| POST | `/api/applications` | Submit application | student_no, name, gwa, income, province, municipality, essay_score | A |
+| GET | `/api/my-application` | View own application | None | A |
+| PUT | `/api/applications/:id` | Edit own pending application | Same as POST | A |
+| DELETE | `/api/applications/:id` | Delete application | None | A (own), C |
+| GET | `/api/applications` | List applications, with optional `?status=` filter | None | M, C |
+| GET | `/api/applications/:id` | View one application | None | M, C |
+| GET | `/api/rankings` | View ranked eligible applicants | None | M, C |
+| POST | `/api/evaluations` | Record committee decision | application_id, decision, remarks | M |
+| GET | `/api/evaluations` | View recent decisions | None | M, C |
+| POST | `/api/applications/:id/notify` | Send result notification | email | C |
+| POST | `/api/pipeline/run` | Re-score and re-rank, with optional CSV upload | multipart | C |
+| GET | `/api/pipeline/runs` | View latest pipeline stage runs | None | M, C |
+| GET | `/api/health` | Health check | None | Public |
 
 ### Sample API Responses
 
@@ -194,128 +242,231 @@ All errors use `{"error": "message"}`. Roles: A = applicant, M = committee, C = 
 }
 ```
 
-*The rankings response shows the first two records as an example. The actual endpoint returns 15 records.*
+The rankings response above shows two example records.
 
 ## 9. External APIs (Z)
 
-| API | Link | Used for | Key |
+| API | Link | Used for | API Key |
 |---|---|---|---|
-| PSGC (provinces) | https://psgc.gitlab.io/api/ | Province dropdown and residency check; cached 24 hours; timeout 5 s | No |
-| Resend (email) | https://resend.com/docs | Result notices; timeout 8 seconds; simulated when `EMAIL_API_KEY` is empty | Yes (`.env`) |
+| PSGC | https://psgc.gitlab.io/api/ | Province dropdown and residency checking; cached for 24 hours with a 5-second timeout | No |
+| Resend | https://resend.com/docs | Result email notifications; 8-second timeout; simulated when `EMAIL_API_KEY` is empty | Yes, stored in `.env` |
 
-Payments: not used in this case study.
+**Payments:** Not used in this project.
 
 ## 10. Installation and run (D)
 
+### Requirements
+
+- Python 3.11 or later
+- pip
+
+### Setup
+
+Create a virtual environment:
+
 ```bash
 python -m venv .venv
-
-# Windows
-.venv\Scripts\activate
-
-# macOS/Linux
-# source .venv/bin/activate
-
-pip install -r requirements.txt
-pip list
-python -m scripts.seed
-python -m unittest discover -s tests -v
-python -m pipeline.run
-python -m flask --app app run --debug --port 5050
-
-# http://127.0.0.1:5050
 ```
 
-Production start command: `gunicorn wsgi:app`.
+**Windows PowerShell:**
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+**Windows Command Prompt:**
+
+```cmd
+.venv\Scripts\activate.bat
+```
+
+**macOS/Linux:**
+
+```bash
+source .venv/bin/activate
+```
+
+Install the dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+Seed the database:
+
+```bash
+python -m scripts.seed
+```
+
+Run the tests:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Run the pipeline:
+
+```bash
+python -m pipeline.run
+```
+
+Start the development server:
+
+```bash
+python -m flask --app app run --debug --port 5050
+```
+
+Open the application at:
+
+http://127.0.0.1:5050
+
+**Production start command:**
+
+```bash
+gunicorn wsgi:app
+```
 
 ## 11. Environment variables (D)
 
 | Name | Purpose |
 |---|---|
-| SECRET_KEY | Signs the login session cookie |
-| DATABASE_PATH | SQLite file path |
-| EMAIL_API_KEY | Resend key (leave empty to simulate) |
-| EMAIL_FROM | Sender address for emails |
+| `SECRET_KEY` | Signs the login session cookie |
+| `DATABASE_PATH` | Sets the SQLite database file path |
+| `EMAIL_API_KEY` | Resend API key; leave empty to use simulated sending |
+| `EMAIL_FROM` | Sender address for email notifications |
+
+Sensitive values should be stored in environment variables and should not be committed to the repository.
 
 ## 12. Database setup and sample data (D)
 
-Schema: `db.py`. Seed: `python -m scripts.seed` (also runs automatically when the database is empty).
+The database schema is defined in `db.py`.
+
+Seed the database using:
+
+```bash
+python -m scripts.seed
+```
+
+The application also seeds the database automatically when it is empty.
 
 | Item | Count |
-|---|---|
+|---|---:|
 | Applicant users | 20 |
 | Committee users | 20 |
 | Coordinator users | 20 |
 | Scholarships | 20 |
-| Applications | 40 (from a sample CSV of 44 rows; 4 are rejected on purpose) |
+| Applications | 40 |
 | Evaluations | 20 |
-| audit_log | 20 |
+| Audit log | 20 |
 
-Test accounts (sample data only), password `Test@1234`:
+The application records are based on a sample CSV containing 44 rows, with 4 rows rejected intentionally during processing.
 
-- `applicant01@scholar.test`
-- `committee01@scholar.test`
-- `coordinator01@scholar.test`
+### Sample Test Accounts
 
-ERD: **TODO** (screenshot or diagram).
+These accounts are for sample data and testing only.
+
+**Password:** `Test@1234`
+
+- Applicant: `applicant01@scholar.test`
+- Committee: `committee01@scholar.test`
+- Coordinator: `coordinator01@scholar.test`
 
 ## 13. Testing (J)
 
-Run all tests: `python -m unittest discover -s tests -v`
+Run all tests using:
 
-Result: **52 tests, all passing**. Saved output: `docs/test-results.txt`.
+```bash
+python -m unittest discover -s tests -v
+```
+
+**Test result:** 52 tests, all passing.
+
+Saved output: `docs/test-results.txt`.
+
+### Test Coverage
 
 | Test file | Covers |
 |---|---|
-| `test_pipeline.py` | Every stage: positive, negative and boundary cases (GWA 1.00/5.00, GWA 2.00 vs 2.01), duplicates, ranking and income tie-break, missing file, overridden `run()` |
-| `test_models_criteria.py` | Scoring classes and overridden `score()`, recursion in `total_weight`, access modifiers |
-| `test_api.py`, `test_auth_applicant_api.py` | API endpoints with Flask's test client: login, roles (401/403/404/409), applicant workflow, pipeline run |
-| `test_services.py` | PSGC and email calls, mocked with `unittest.mock.patch` (success, timeout, bad payload, failure) |
-| `test_db_seed.py` | At least 20 users per role, 20 records per main table, hashed passwords, seed can run twice |
+| `test_pipeline.py` | Pipeline stages, validation, boundary cases, duplicates, ranking, income tie-breaks, missing files, and overridden methods |
+| `test_models_criteria.py` | Scoring classes, recursion, and access modifiers |
+| `test_api.py`, `test_auth_applicant_api.py` | API endpoints, login, role permissions, applicant workflow, and pipeline execution |
+| `test_services.py` | PSGC and email API calls, including success, timeout, invalid payload, and failure cases |
+| `test_db_seed.py` | Sample users, database records, hashed passwords, and repeated seeding |
 
-Every custom exception is tested through the pipeline and service tests.
+Custom exceptions are also tested through the pipeline and service tests.
 
-Save output: `python -m unittest discover -s tests -v 2> docs/test-results.txt`
+To save the test output:
 
-Screenshot: `docs/screenshots/test-results.png`.
+```bash
+python -m unittest discover -s tests -v > docs/test-results.txt 2>&1
+```
 
+### Test Results Screenshot
+
+![Test results](docs/screenshots/test-results.png)
 
 ## 14. Deployment (D)
 
-Platform: Render free web service (`render.yaml`).
+The application is deployed using a Render web service configured through `render.yaml`.
 
-Build command: `pip install -r requirements.txt`
+**Build command:**
 
-Start command: `gunicorn wsgi:app`
+```bash
+pip install -r requirements.txt
+```
 
-Add the variables from Section 11. The free plan has no permanent disk, so the app seeds itself when the database is empty.
+**Start command:**
 
-Limits we ran into: **TODO**.
+```bash
+gunicorn wsgi:app
+```
+
+The required environment variables from Section 11 must be configured in the Render service settings.
+
+The project uses Render's free web service plan. The free plan does not provide a permanent disk by default, so SQLite data stored on the service's local filesystem may be lost after a restart or redeployment. The application seeds the database when it is empty.
+
+**Live application:** https://cs05-scholarship-screening-ranking.onrender.com
+
+The Gunicorn dependency was added to `requirements.txt` through PR #5 to fix the deployment error where the Gunicorn command could not be found.
 
 ## 15. AI slop vs. engineered comparison (Z)
 
+The project includes a comparison between an AI-generated interface and an engineered interface.
+
 See `docs/ai-slop-guide.md` for the comparison process and the `/compare` page for the visual results.
 
-**Desktop comparison (1280 × 800)**
+### Desktop Comparison (1280 × 800)
+
+**AI slop desktop**
 
 ![AI slop desktop](static/compare/slop-desktop.png)
 
+**Engineered desktop**
+
 ![Engineered desktop](static/compare/engineered-desktop.png)
 
-**Mobile comparison (390 × 844)**
+### Mobile Comparison (390 × 844)
+
+**AI slop mobile**
 
 ![AI slop mobile](static/compare/slop-phone.png)
+
+**Engineered mobile**
 
 ![Engineered mobile](static/compare/engineered-phone.png)
 
 ## 16. AI usage disclosure (Z)
 
-The group used **ChatGPT** and **Claude** as AI assistance tools during the development of the system. These tools were used to generate code suggestions, assist with debugging, explain programming concepts, prepare documentation, and suggest improvements to the system. The group reviewed, tested, and modified the AI-generated outputs to ensure they met the project requirements and worked as intended. The group takes full responsibility for the final implementation and submitted work.
+The group used **ChatGPT** and **Claude** as AI assistance tools during the development of the system.
+
+These tools were used to help generate code suggestions, assist with debugging, explain programming concepts, prepare documentation, and suggest possible improvements to the system.
+
+The group reviewed, tested, and modified AI-generated suggestions and outputs to make sure they met the project requirements and worked as intended. The group takes full responsibility for the final implementation and submitted work.
 
 ## 17. Contributors (D)
 
-| Name | GitHub | Role |
+| Name | GitHub | Contributions |
 |---|---|---|
-| Danica Aballe Cabuay | TODO | Leader: repo, database, seed, deployment, architecture page |
-| Joseph Jr. Ramos Molina | TODO | Pipeline, scoring, tests, Mermaid diagram |
-| Zheena Collene Velarde Molano | ziinigang | API, login, front end, external APIs, AI slop comparison |
+| Danica Aballe Cabuay | [@danieclarence](https://github.com/danieclarence) | Project leadership, repository coordination, database, seed data, deployment, architecture documentation, and Render deployment fix (PR #4 and PR #5) |
+| Joseph Jr. Ramos Molina | [@jooo-zip](https://github.com/jooo-zip) | Pipeline, scoring, automated tests, and Mermaid pipeline diagram |
+| Zheena Collene Velarde Molano | [@ziinigang](https://github.com/ziinigang) | Repository creation, API, login, front end, external APIs, and AI slop comparison |
