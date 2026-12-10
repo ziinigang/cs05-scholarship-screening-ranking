@@ -1,31 +1,110 @@
+ï»¿
 {% extends "base.html" %}
 {% block title %}Register{% endblock %}
+
 {% block content %}
 <div class="card narrow">
-  <h1>Create applicant account</h1>
+
+
+  <h1>Register</h1>
+
   <form id="f" novalidate>
-    <label for="name">Full name</label><input id="name" autocomplete="name" required>
-    <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
-    <label for="password">Password</label><input id="password" type="password" autocomplete="new-password" minlength="8" required>
-    <div class="hint">At least 8 characters.</div>
-    <div id="msg" role="alert" aria-live="polite"></div>
-    <button id="go" type="submit">Register</button>
+    <label for="name">Full Name</label>
+    <input
+      id="name"
+      type="text"
+      autocomplete="name"
+      placeholder="Enter your full name"
+    >
+
+    <label for="email">Email</label>
+    <input
+      id="email"
+      type="email"
+      autocomplete="email"
+      placeholder="Enter your email"
+    >
+
+    <label for="password">Password</label>
+    <input
+      id="password"
+      type="password"
+      autocomplete="new-password"
+      placeholder="At least 8 characters"
+    >
+
+    <div id="msg" role="alert"></div>
+
+    <button id="go" type="submit">Create Account</button>
   </form>
+
+  <p class="hint">
+    Already have an account? <a href="/login">Login</a>.
+  </p>
 </div>
 {% endblock %}
-{% block script %}<script>
-loadNav();
-const f = document.getElementById('f'), msg = document.getElementById('msg'), go = document.getElementById('go');
+
+{% block script %}
+<script>
+const f = document.getElementById('f');
+const msg = document.getElementById('msg');
+const go = document.getElementById('go');
+
+const nameInput = document.getElementById('name');
+const emailInput = document.getElementById('email');
+const passwordInput = document.getElementById('password');
+
 f.addEventListener('submit', async (e) => {
-  e.preventDefault(); show(msg, '');
-  const body = { name: document.getElementById('name').value.trim(), email: document.getElementById('email').value.trim(), password: document.getElementById('password').value };
-  const problems = [];
-  if (!body.name) problems.push('your name');
-  if (!body.email) problems.push('your email');
-  if (body.password.length < 8) problems.push('a password of at least 8 characters');
-  if (problems.length) return show(msg, 'Please enter ' + problems.join(', ') + '.', 'error');
+  e.preventDefault();
+  show(msg, '');
+
+  const name = nameInput.value.trim();
+  const email = emailInput.value.trim();
+  const password = passwordInput.value;
+
+  if (!name || !email || !password) {
+    return show(msg, 'Please complete all fields.', 'error');
+  }
+
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  if (!emailPattern.test(email)) {
+    return show(
+      msg,
+      'Please enter a valid email address.',
+      'error'
+    );
+  }
+
+  if (password.length < 8) {
+    return show(
+      msg,
+      'Password must be at least 8 characters.',
+      'error'
+    );
+  }
+
   go.disabled = true;
-  try { goHome(await api('/api/auth/register', { method: 'POST', body })); }
-  catch (err) { show(msg, err.message, 'error'); go.disabled = false; }
+  go.textContent = 'Creating Account...';
+
+  try {
+    const user = await api('/api/auth/register', {
+      method: 'POST',
+      body: { name, email, password }
+    });
+
+    goHome(user);
+
+  } catch (err) {
+    show(
+      msg,
+      err.message || 'Registration failed. Please try again.',
+      'error'
+    );
+
+    go.disabled = false;
+    go.textContent = 'Create Account';
+  }
 });
-</script>{% endblock %}
+</script>
+{% endblock %}

@@ -1,21 +1,48 @@
+
 {% extends "base.html" %}
+
 {% block title %}AI slop vs engineered{% endblock %}
+
 {% block content %}
-<p class="hint"><a href="/">&larr; Home</a></p>
 <h1>AI slop vs. engineered UI</h1>
+
 <div class="card">
   <h2>Desktop (1280 x 800)</h2>
+
   <div class="compare">
-    <figure><img src="/static/compare/slop-desktop.png" alt="AI slop version on desktop"><figcaption>Before: AI slop</figcaption></figure>
-    <figure><img src="/static/compare/engineered-desktop.png" alt="Engineered version on desktop"><figcaption>After: engineered</figcaption></figure>
+    <figure>
+      <img
+        src="/static/compare/slop-desktop.png"
+        alt="AI slop version on desktop">
+      <figcaption>Before: AI slop</figcaption>
+    </figure>
+
+    <figure>
+      <img
+        src="/static/compare/engineered-desktop.png"
+        alt="Engineered version on desktop">
+      <figcaption>After: engineered</figcaption>
+    </figure>
   </div>
 </div>
+
 <div class="card">
   <h2>Phone (390 x 844)</h2>
+
   <div class="compare">
-    <figure><img src="/static/compare/slop-phone.png" alt="AI slop version on phone"><figcaption>Before: AI slop</figcaption></figure>
-    <figure><img src="/static/compare/engineered-phone.png" alt="Engineered version on phone"><figcaption>After: engineered</figcaption></figure>
+    <figure>
+      <img
+        src="/static/compare/slop-phone.png"
+        alt="AI slop version on phone">
+      <figcaption>Before: AI slop</figcaption>
+    </figure>
+
+    <figure>
+      <img
+        src="/static/compare/engineered-phone.png"
+        alt="Engineered version on phone">
+      <figcaption>After: engineered</figcaption>
+    </figure>
   </div>
 </div>
 {% endblock %}
-{% block script %}<script>loadNav();</script>{% endblock %}

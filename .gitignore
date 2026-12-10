@@ -3,3 +3,4 @@ __pycache__/
 .env
 data/app.db
 *.pyc
+data/app_before_essay_fix.db

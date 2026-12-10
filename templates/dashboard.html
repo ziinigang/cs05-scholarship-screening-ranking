@@ -35,11 +35,10 @@
     </select>
   </div>
 
-  <div id="notifybox" hidden>
-    <label for="notify_email">Send result notices to (email)</label>
-    <input id="notify_email" type="email" autocomplete="email">
-    <p class="hint">Type the email once, then press Notify on any row.</p>
-  </div>
+  <p id="notifybox" class="hint" hidden>
+    Use the Notify button to send an in-system notification to an applicant
+    who has a registered account.
+  </p>
 
   <div id="msg" role="alert"></div>
 
@@ -199,7 +198,6 @@ function buildRow(x) {
     sel.append(option);
   });
 
-  // Pending applications must always display On Hold.
   if (x.status === 'pending') {
     sel.value = 'hold';
   } else if (x.decision) {
@@ -267,44 +265,31 @@ function buildRow(x) {
     });
 
     actions.append(b);
-  } else {
+
+  } else if (user.role === 'coordinator') {
     const b = el('button', 'Notify', 'secondary');
 
     b.addEventListener('click', async () => {
-      const input = document.getElementById('notify_email');
-      const email = input.value.trim();
-
-      if (!email) {
-        show(
-          msg,
-          'Type the email to send the notice to, in the box above the table.',
-          'error'
-        );
-
-        input.focus();
-        return;
-      }
-
       b.disabled = true;
 
       try {
         const r = await api(
           '/api/applications/' + x.id + '/notify',
           {
-            method: 'POST',
-            body: { email }
+            method: 'POST'
           }
         );
 
         show(
           msg,
-          'Notice ' +
-          (r.mode === 'simulated'
-            ? 'simulated (no email key set)'
-            : 'sent') +
-          ' to ' + r.to + '.',
+          r.message || (
+            r.already_notified
+              ? 'This applicant has already been notified.'
+              : 'In-system notification created for ' + x.name + '.'
+          ),
           'ok'
         );
+
       } catch (e) {
         show(msg, e.message, 'error');
       }
@@ -397,7 +382,7 @@ document.getElementById('decision-filter').addEventListener(
 );
 
 async function load() {
-  user = await loadNav();
+  user = await api('/api/auth/me');
 
   if (!user) {
     return location.href = '/login';

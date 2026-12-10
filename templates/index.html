@@ -1,9 +1,184 @@
+
 {% extends "base.html" %}
+
+{% block title %}Home | Scholarship Application Screening and Ranking{% endblock %}
+
 {% block content %}
+
 <div class="card">
   <h1>Scholarship Application Screening and Ranking</h1>
-  <p>Applicants submit their GWA, family income and residency. The system checks the eligibility rules, computes a weighted score and ranks everyone so the committee can decide fairly and keep an audit trail.</p>
-  <p><a class="btn" href="/login">Login</a> <a class="btn" href="/register" style="margin-left:.5rem">Create applicant account</a></p>
+
+  <p>
+    Welcome to the Scholarship Application Screening and Ranking System.
+    This system helps evaluate scholarship applications by checking
+    eligibility, calculating weighted scores, and ranking eligible applicants.
+    It also helps the committee review applications and record decisions fairly.
+  </p>
+
+  <div class="home-actions">
+    {% set user = session.get('user') %}
+
+    {% if user %}
+      {% if user.get('role') == 'applicant' %}
+        <a href="/applicant-dashboard" class="btn">
+          Go to Applicant Dashboard
+        </a>
+      {% else %}
+        <a href="/dashboard" class="btn">
+          Go to Dashboard
+        </a>
+      {% endif %}
+    {% else %}
+      <a href="/login" class="btn">Log In</a>
+      <a href="/register" class="btn btn-secondary">Register</a>
+    {% endif %}
+  </div>
 </div>
+
+<div class="card">
+  <h2>Scholarship Eligibility Rules</h2>
+
+  <p>
+    Applicants must meet the following requirements to qualify for screening:
+  </p>
+
+  <ul>
+    <li><strong>General Weighted Average (GWA):</strong> 2.00 or better.</li>
+    <li><strong>Annual Family Income:</strong> Must not exceed &#8369;250,000.</li>
+    <li>
+      <strong>Required Information:</strong> Student number, full name,
+      GWA, family income, province, and municipality must be provided.
+    </li>
+  </ul>
+
+  <p>
+    Applicants who do not meet the GWA or family income requirements
+    will be marked as ineligible. The system provides a reason for
+    the ineligibility.
+  </p>
+</div>
+
+<div class="card">
+  <h2>Scoring Criteria and Weights</h2>
+
+  <p>
+    Eligible applications are evaluated using four scoring criteria.
+    Each criterion contributes a specific percentage to the applicant's
+    total score.
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Scoring Criteria</th>
+        <th>Weight</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>General Weighted Average (GWA)</td>
+        <td>50%</td>
+      </tr>
+      <tr>
+        <td>Family Income</td>
+        <td>30%</td>
+      </tr>
+      <tr>
+        <td>Residency</td>
+        <td>10%</td>
+      </tr>
+      <tr>
+        <td>Essay / Extracurricular Score</td>
+        <td>10%</td>
+      </tr>
+      <tr>
+        <th>Total</th>
+        <th>100%</th>
+      </tr>
+    </tbody>
+  </table>
+
+  <p class="hint">
+    The GWA uses a scale of 1.00 to 5.00, where 1.00 is the highest
+    and 5.00 is the lowest. Applicants from Pangasinan receive
+    10 residency points, while applicants from other provinces
+    receive zero residency points. Residency affects the total score
+    but is not an eligibility requirement. The essay or extracurricular
+    score is optional. If no score is provided, it is treated as zero.
+  </p>
+</div>
+
+<div class="card">
+  <h2>Ranking Process</h2>
+
+  <p>
+    The system follows these steps when evaluating scholarship applications:
+  </p>
+
+  <ol>
+    <li>Applicants submit their required application information.</li>
+    <li>The system checks whether applicants meet the eligibility rules.</li>
+    <li>Eligible applications receive weighted scores based on the four criteria.</li>
+    <li>
+      Eligible applicants are ranked from the highest total score
+      to the lowest.
+    </li>
+    <li>
+      If applicants have the same total score, the system prioritizes
+      the applicant with the lower annual family income. If there is
+      still a tie, the earlier application submission is prioritized.
+    </li>
+    <li>The committee reviews applications and records its decision.</li>
+  </ol>
+
+  <p>
+    The final scholarship decision is made by the committee.
+    A higher ranking does not automatically guarantee approval.
+  </p>
+</div>
+
+<div class="card">
+  <h2>How to Apply</h2>
+
+  <p>
+    Interested applicants can follow these steps to submit their
+    scholarship application:
+  </p>
+
+  <ol>
+    <li>
+      <strong>Create an Account:</strong>
+      Register using your full name, email address, and password.
+    </li>
+    <li>
+      <strong>Log In:</strong>
+      Sign in using your registered email address and password.
+    </li>
+    <li>
+      <strong>Open the Application Form:</strong>
+      After logging in, select <strong>My Application</strong>
+      from the navigation menu.
+    </li>
+    <li>
+      <strong>Complete the Application:</strong>
+      Provide your student information, GWA, family income,
+      and residency details.
+    </li>
+    <li>
+      <strong>Review and Submit:</strong>
+      Check that all information is correct before submitting.
+    </li>
+    <li>
+      <strong>Track Your Application:</strong>
+      Visit your Applicant Dashboard to check your eligibility,
+      score breakdown, ranking, and committee decision.
+    </li>
+  </ol>
+
+  <p>
+    Please provide accurate and complete information.
+    Submitting an application does not guarantee scholarship approval.
+  </p>
+</div>
+
 {% endblock %}
-{% block script %}<script>loadNav();</script>{% endblock %}

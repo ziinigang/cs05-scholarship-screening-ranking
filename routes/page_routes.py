@@ -1,10 +1,8 @@
 
-"""HTML pages (Danica serves them; Zheena owns the page templates)."""
-import os
+"""HTML page routes."""
 
-from flask import Blueprint, render_template, send_from_directory, session, redirect
+from flask import Blueprint, render_template
 
-import config
 from auth import roles
 
 bp = Blueprint("pages", __name__)
@@ -12,20 +10,12 @@ bp = Blueprint("pages", __name__)
 
 @bp.get("/")
 def index():
-    user = session.get("user")
-
-    if user:
-        role = user.get("role")
-
-        if role == "applicant":
-            return redirect("/applicant-dashboard")
-
-        if role in ("committee", "coordinator"):
-            return redirect("/dashboard")
-
+    # Keep the landing page accessible to everyone,
+    # including users who are already logged in.
     return render_template("index.html")
 
 
+# Pages that use the shared base.html template.
 for _name in (
     "login",
     "register",
@@ -38,8 +28,14 @@ for _name in (
     bp.add_url_rule(
         f"/{_name}",
         _name,
-        (lambda n: lambda: render_template(f"{n}.html"))(_name)
+        lambda page=_name: render_template(f"{page}.html")
     )
+
+
+@bp.get("/notifications")
+@roles("applicant")
+def notifications():
+    return render_template("notifications.html")
 
 
 @bp.get("/audit-trail")
@@ -50,7 +46,4 @@ def audit_trail():
 
 @bp.get("/architecture")
 def architecture():
-    return send_from_directory(
-        os.path.join(config.BASE_DIR, "docs"),
-        "architecture.html"
-    )
+    return render_template("architecture.html")

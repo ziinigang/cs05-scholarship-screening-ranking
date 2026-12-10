@@ -33,73 +33,95 @@
     </table>
   </div>
 </div>
+{% endblock %}
 
+{% block script %}
 <script>
-const auditTableBody = document.getElementById("auditTableBody");
-const auditStatus = document.getElementById("auditStatus");
-const refreshBtn = document.getElementById("refreshBtn");
+const auditTableBody = document.getElementById('auditTableBody');
+const auditStatus = document.getElementById('auditStatus');
+const refreshBtn = document.getElementById('refreshBtn');
 
 function addCell(row, value) {
-  const cell = document.createElement("td");
-  cell.textContent = value ?? "—";
-  row.appendChild(cell);
+    const cell = document.createElement('td');
+    cell.textContent = value ?? '-';
+    row.appendChild(cell);
 }
 
 async function loadAuditLogs() {
-  auditStatus.textContent = "Loading audit records...";
-  refreshBtn.disabled = true;
+    auditStatus.textContent = 'Loading audit records...';
+    refreshBtn.disabled = true;
 
-  try {
-    const response = await fetch("/api/audit-log");
+    try {
+        const user = await api('/api/auth/me');
 
-    if (!response.ok) {
-      throw new Error("Unable to load audit records. Please check your access.");
-    }
+        if (!user) {
+            location.href = '/login';
+            return;
+        }
 
-    const data = await response.json();
-    const logs = data.audit_logs || [];
+        if (
+            user.role !== 'committee' &&
+            user.role !== 'coordinator'
+        ) {
+            goHome(user);
+            return;
+        }
 
-    auditTableBody.replaceChildren();
+        const data = await api('/api/audit-log');
+        const logs = data.audit_logs || [];
 
-    if (logs.length === 0) {
-      const row = document.createElement("tr");
-      const cell = document.createElement("td");
-      cell.colSpan = 5;
-      cell.textContent = "No audit records found.";
-      row.appendChild(cell);
-      auditTableBody.appendChild(row);
-    } else {
-      logs.forEach(log => {
-        const row = document.createElement("tr");
+        auditTableBody.replaceChildren();
 
-        addCell(row, log.id);
-        addCell(row, log.performed_by || "Unknown user");
-        addCell(row, log.action);
-        addCell(row, log.detail);
-        addCell(row, log.created_at);
+        if (logs.length === 0) {
+            const row = document.createElement('tr');
+            const cell = document.createElement('td');
 
+            cell.colSpan = 5;
+            cell.textContent = 'No audit records found.';
+
+            row.appendChild(cell);
+            auditTableBody.appendChild(row);
+
+        } else {
+            logs.forEach(log => {
+                const row = document.createElement('tr');
+
+                addCell(row, log.id);
+                addCell(row, log.performed_by || 'Unknown user');
+                addCell(row, log.action);
+                addCell(row, log.detail);
+                addCell(row, log.created_at);
+
+                auditTableBody.appendChild(row);
+            });
+        }
+
+        auditStatus.textContent =
+            logs.length + ' audit record(s) found.';
+
+    } catch (error) {
+        auditTableBody.replaceChildren();
+
+        const row = document.createElement('tr');
+        const cell = document.createElement('td');
+
+        cell.colSpan = 5;
+        cell.textContent =
+            error.message || 'Unable to load audit records.';
+
+        row.appendChild(cell);
         auditTableBody.appendChild(row);
-      });
+
+        auditStatus.textContent =
+            'Could not load audit records.';
+
+    } finally {
+        refreshBtn.disabled = false;
     }
-
-    auditStatus.textContent = `${logs.length} audit record(s) found.`;
-  } catch (error) {
-    auditTableBody.replaceChildren();
-
-    const row = document.createElement("tr");
-    const cell = document.createElement("td");
-    cell.colSpan = 5;
-    cell.textContent = error.message;
-    row.appendChild(cell);
-    auditTableBody.appendChild(row);
-
-    auditStatus.textContent = "Could not load audit records.";
-  } finally {
-    refreshBtn.disabled = false;
-  }
 }
 
-refreshBtn.addEventListener("click", loadAuditLogs);
+refreshBtn.addEventListener('click', loadAuditLogs);
+
 loadAuditLogs();
 </script>
 {% endblock %}

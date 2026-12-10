@@ -1,6 +1,7 @@
-
+﻿
 {% extends "base.html" %}
 {% block title %}My application{% endblock %}
+
 {% block content %}
 <div class="card">
   <h1>My scholarship application</h1>
@@ -47,7 +48,7 @@
       </div>
     </div>
 
-    <label for="essay_score">Essay or extracurricular score (0 to 100, optional; blank counts as 0)</label>
+    <label for="essay_score">Essay or extracurricular score (0 to 100; enter 0 if the score is zero, or leave blank while pending evaluation)</label>
     <input id="essay_score" inputmode="numeric">
 
     <div id="msg" role="alert"></div>
@@ -180,7 +181,7 @@ function showStatus() {
   }
 
   if (note.length) {
-    parts.push(el('span', note.join(' · '), 'note'));
+    parts.push(el('span', note.join(' | '), 'note'));
   }
 
   document.getElementById('status').replaceChildren(...parts);
@@ -319,10 +320,11 @@ function showBreakdown() {
 }
 
 async function load() {
-  const user = await loadNav();
+  const user = await api('/api/auth/me');
 
   if (!user) {
-    return location.href = '/login';
+    location.href = '/login';
+    return;
   }
 
   if (user.role !== 'applicant') {
@@ -468,6 +470,8 @@ del.addEventListener('click', async () => {
   }
 });
 
-load();
+load().catch(err => {
+  show(msg, err.message, 'error');
+});
 </script>
 {% endblock %}

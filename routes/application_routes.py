@@ -1,5 +1,5 @@
 
-"""Applications, rankings, evaluations, PSGC and email notices (Zheena)."""
+"""Applications, rankings, evaluations, PSGC and in-system notifications (Zheena)."""
 import sqlite3
 
 from flask import Blueprint, jsonify, request, session
@@ -8,10 +8,9 @@ from auth import roles
 from db import open_db
 from models.applicant import Applicant
 from models.criteria import weighted_breakdown
-from pipeline.exceptions import EmailServiceError, PSGCServiceError, PipelineError
+from pipeline.exceptions import PSGCServiceError, PipelineError
 from pipeline.validate import check_row
 from routes.util import error
-from services.email import send_result_email
 from services.psgc import get_provinces
 
 bp = Blueprint("applications", __name__)
@@ -20,10 +19,19 @@ DECISIONS = {"approve", "reject", "hold"}
 
 
 def _score_breakdown(row):
+    if row["essay_score"] is None:
+        return {}
+
     applicant = Applicant(
-        row["student_no"], row["name"], row["gwa"], row["income"],
-        row["province"], row["municipality"], row["essay_score"]
+        row["student_no"],
+        row["name"],
+        row["gwa"],
+        row["income"],
+        row["province"],
+        row["municipality"],
+        row["essay_score"],
     )
+
     return weighted_breakdown(applicant)
 
 
@@ -239,6 +247,9 @@ def delete_application(app_id):
         "DELETE FROM evaluations WHERE application_id = ?", (app_id,)
     )
     conn.execute(
+        "DELETE FROM notifications WHERE application_id = ?", (app_id,)
+    )
+    conn.execute(
         "DELETE FROM applications WHERE id = ?", (app_id,)
     )
     conn.execute(
@@ -352,7 +363,6 @@ def create_evaluation():
 
     status = application["status"]
 
-    # Pending applications can only be placed on hold.
     if status == "pending" and decision != "hold":
         conn.close()
         return error(
@@ -360,7 +370,6 @@ def create_evaluation():
             409
         )
 
-    # Ineligible applications cannot be approved.
     if status == "ineligible" and decision == "approve":
         conn.close()
         return error(
@@ -402,26 +411,159 @@ def create_evaluation():
 @bp.post("/api/applications/<int:app_id>/notify")
 @roles("coordinator")
 def notify(app_id):
-    body = request.get_json(silent=True) or {}
-    email = str(body.get("email", "")).strip()
-
-    if "@" not in email:
-        return error("A valid recipient email is required", 400)
-
     conn = open_db()
+
     row = conn.execute(
-        "SELECT * FROM applications WHERE id = ?", (app_id,)
+        """
+        SELECT
+            applications.id,
+            applications.user_id,
+            applications.name,
+            users.role AS account_role,
+            (
+                SELECT e.decision
+                FROM evaluations e
+                WHERE e.application_id = applications.id
+                ORDER BY e.id DESC
+                LIMIT 1
+            ) AS decision
+        FROM applications
+        LEFT JOIN users ON users.id = applications.user_id
+        WHERE applications.id = ?
+        """,
+        (app_id,)
     ).fetchone()
-    conn.close()
 
     if row is None:
+        conn.close()
         return error("Application not found", 404)
 
-    try:
-        result = send_result_email(
-            email, row["name"], row["status"], row["rank"], row["score"]
+    if row["user_id"] is None or row["account_role"] != "applicant":
+        conn.close()
+        return error(
+            "This applicant has no registered account and cannot receive an in-system notification.",
+            409
         )
-    except EmailServiceError as exc:
-        return error(str(exc), 502)
 
-    return jsonify(result)
+    if row["decision"] is None:
+        conn.close()
+        return error(
+            "Save a committee decision before creating a notification.",
+            409
+        )
+
+    user_id = row["user_id"]
+    decision = row["decision"]
+
+    existing = conn.execute(
+        """
+        SELECT id
+        FROM notifications
+        WHERE application_id = ?
+          AND user_id = ?
+          AND decision = ?
+        LIMIT 1
+        """,
+        (app_id, user_id, decision)
+    ).fetchone()
+
+    if existing:
+        conn.close()
+        return jsonify({
+            "message": "The applicant has already been notified of this decision.",
+            "already_notified": True
+        })
+
+    decision_labels = {
+        "approve": "Approved",
+        "reject": "Rejected",
+        "hold": "On Hold"
+    }
+
+    label = decision_labels[decision]
+    title = "Scholarship Application Update"
+    message = (
+        f"Hello {row['name']}, the committee has updated your "
+        f"scholarship application decision: {label}."
+    )
+
+    try:
+        conn.execute(
+            """
+            INSERT INTO notifications
+                (user_id, application_id, decision, title, message)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (user_id, app_id, decision, title, message)
+        )
+
+        conn.execute(
+            """
+            INSERT INTO audit_log (user_id, action, detail)
+            VALUES (?, ?, ?)
+            """,
+            (
+                session["user"]["id"],
+                "notification_created",
+                f"Application {app_id}: notified applicant of {decision}"
+            )
+        )
+
+        conn.commit()
+
+    except sqlite3.Error:
+        conn.rollback()
+        conn.close()
+        return error("Could not create the notification", 500)
+
+    conn.close()
+
+    return jsonify({
+        "message": "In-system notification created successfully.",
+        "already_notified": False
+    }), 201
+
+
+@bp.get("/api/my-notifications")
+@roles("applicant")
+def my_notifications():
+    conn = open_db()
+
+    rows = conn.execute(
+        """
+        SELECT id, application_id, title, message, is_read, created_at
+        FROM notifications
+        WHERE user_id = ?
+        ORDER BY id DESC
+        """,
+        (session["user"]["id"],)
+    ).fetchall()
+
+    conn.close()
+
+    return jsonify({
+        "notifications": [dict(row) for row in rows]
+    })
+
+
+@bp.post("/api/my-notifications/<int:notification_id>/read")
+@roles("applicant")
+def mark_notification_read(notification_id):
+    conn = open_db()
+
+    cur = conn.execute(
+        """
+        UPDATE notifications
+        SET is_read = 1
+        WHERE id = ? AND user_id = ?
+        """,
+        (notification_id, session["user"]["id"])
+    )
+
+    conn.commit()
+    conn.close()
+
+    if cur.rowcount == 0:
+        return error("Notification not found", 404)
+
+    return jsonify({"message": "Notification marked as read."})

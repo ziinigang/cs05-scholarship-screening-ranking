@@ -1,6 +1,7 @@
 
-"""Stage 4: eligibility rules, weighted score, ranking."""
+"""Stage 4: eligibility rules, weighted scores, and ranking."""
 import config
+
 from models.applicant import Applicant
 from models.criteria import build_criteria, total_weight, weighted_breakdown
 from pipeline.base import PipelineStage
@@ -14,16 +15,30 @@ class ProcessStage(PipelineStage):
         self.criteria = criteria or build_criteria()
 
     def eligibility_reason(self, applicant):
-        """Return '' if eligible, otherwise the reason."""
         if applicant.gwa > config.MAX_ELIGIBLE_GWA:
-            return f"GWA {applicant.gwa:.2f} is worse than {config.MAX_ELIGIBLE_GWA:.2f}"
+            return (
+                f"GWA {applicant.gwa:.2f} is worse than "
+                f"{config.MAX_ELIGIBLE_GWA:.2f}"
+            )
+
         if applicant.income > config.INCOME_CEILING:
             return "Family income is above the ceiling"
+
         return ""
 
     def compute_score(self, applicant):
-        weighted = sum(c.weight * c.score(applicant) for c in self.criteria)
-        return weighted / sum(total_weight(c) for c in self.criteria)
+        weighted = sum(
+            criterion.weight * criterion.score(applicant)
+            for criterion in self.criteria
+        )
+        denominator = sum(
+            total_weight(criterion) for criterion in self.criteria
+        )
+
+        if denominator <= 0:
+            return 0.0
+
+        return weighted / denominator
 
     def run(self, records):
         results = []
@@ -36,28 +51,55 @@ class ProcessStage(PipelineStage):
                 row["income"],
                 row["province"],
                 row["municipality"],
-                row["essay_score"]
+                row.get("essay_score"),
             )
 
             reason = self.eligibility_reason(person)
-            out = dict(row, _order=order, rank=None, reason=reason)
+
+            out = dict(
+                row,
+                _order=order,
+                rank=None,
+                reason=reason,
+            )
 
             if reason:
-                out.update(status="ineligible", score=0.0, breakdown={})
+                # Fails the scholarship eligibility requirements.
+                out.update(
+                    status="ineligible",
+                    score=0.0,
+                    breakdown={},
+                )
+
+            elif person.essay_score is None:
+                # Eligible so far, but the essay has not been evaluated.
+                out.update(
+                    status="pending",
+                    score=None,
+                    breakdown={},
+                    reason="Essay score is pending evaluation",
+                )
+
             else:
+                # All required scores are available.
                 breakdown = weighted_breakdown(person, self.criteria)
+
                 out.update(
                     status="eligible",
                     score=round(self.compute_score(person), 2),
-                    breakdown=breakdown
+                    breakdown=breakdown,
+                    reason="",
                 )
 
             results.append(out)
 
-        # Rank: highest score, then lower income, then earlier submission
         eligible = sorted(
-            (r for r in results if r["status"] == "eligible"),
-            key=lambda r: (-r["score"], r["income"], r["_order"])
+            (row for row in results if row["status"] == "eligible"),
+            key=lambda row: (
+                -row["score"],
+                row["income"],
+                row["_order"],
+            ),
         )
 
         for position, row in enumerate(eligible, start=1):

@@ -72,7 +72,7 @@ The installed Python packages are listed in `requirements.txt`.
 
 ## 5. System architecture (D)
 
-The system architecture can be viewed through the `/architecture` page on the live website or in `docs/architecture.html`.
+The system architecture can be viewed through the `/architecture` page on the live website.
 
 The system is organized into the following layers:
 
