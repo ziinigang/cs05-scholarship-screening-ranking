@@ -1,0 +1,105 @@
+
+{% extends "base.html" %}
+{% block title %}Audit Trail{% endblock %}
+
+{% block content %}
+<h1>Audit Trail</h1>
+<p>View the history of actions performed by committee members and coordinators.</p>
+
+<div class="card">
+  <div class="toolbar">
+    <h2>Activity Records</h2>
+    <button type="button" id="refreshBtn">Refresh</button>
+  </div>
+
+  <p id="auditStatus" role="status">Loading audit records...</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Performed By</th>
+          <th>Action</th>
+          <th>Details</th>
+          <th>Date and Time</th>
+        </tr>
+      </thead>
+      <tbody id="auditTableBody">
+        <tr>
+          <td colspan="5">Loading records...</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const auditTableBody = document.getElementById("auditTableBody");
+const auditStatus = document.getElementById("auditStatus");
+const refreshBtn = document.getElementById("refreshBtn");
+
+function addCell(row, value) {
+  const cell = document.createElement("td");
+  cell.textContent = value ?? "—";
+  row.appendChild(cell);
+}
+
+async function loadAuditLogs() {
+  auditStatus.textContent = "Loading audit records...";
+  refreshBtn.disabled = true;
+
+  try {
+    const response = await fetch("/api/audit-log");
+
+    if (!response.ok) {
+      throw new Error("Unable to load audit records. Please check your access.");
+    }
+
+    const data = await response.json();
+    const logs = data.audit_logs || [];
+
+    auditTableBody.replaceChildren();
+
+    if (logs.length === 0) {
+      const row = document.createElement("tr");
+      const cell = document.createElement("td");
+      cell.colSpan = 5;
+      cell.textContent = "No audit records found.";
+      row.appendChild(cell);
+      auditTableBody.appendChild(row);
+    } else {
+      logs.forEach(log => {
+        const row = document.createElement("tr");
+
+        addCell(row, log.id);
+        addCell(row, log.performed_by || "Unknown user");
+        addCell(row, log.action);
+        addCell(row, log.detail);
+        addCell(row, log.created_at);
+
+        auditTableBody.appendChild(row);
+      });
+    }
+
+    auditStatus.textContent = `${logs.length} audit record(s) found.`;
+  } catch (error) {
+    auditTableBody.replaceChildren();
+
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 5;
+    cell.textContent = error.message;
+    row.appendChild(cell);
+    auditTableBody.appendChild(row);
+
+    auditStatus.textContent = "Could not load audit records.";
+  } finally {
+    refreshBtn.disabled = false;
+  }
+}
+
+refreshBtn.addEventListener("click", loadAuditLogs);
+loadAuditLogs();
+</script>
+{% endblock %}

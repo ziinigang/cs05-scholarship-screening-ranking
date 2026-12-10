@@ -1,113 +1,473 @@
+
 {% extends "base.html" %}
 {% block title %}My application{% endblock %}
 {% block content %}
 <div class="card">
   <h1>My scholarship application</h1>
+
   <div id="status" aria-live="polite"></div>
+  <div id="score-breakdown"></div>
+  <div id="committee-decision" aria-live="polite"></div>
+
   <p class="hint">Fields marked * are required.</p>
+
   <form id="f" novalidate>
     <div class="row">
-      <div><label class="req" for="student_no">Student number</label><input id="student_no" required></div>
-      <div><label class="req" for="name">Full name</label><input id="name" required></div>
+      <div>
+        <label class="req" for="student_no">Student number</label>
+        <input id="student_no" required>
+      </div>
+      <div>
+        <label class="req" for="name">Full name</label>
+        <input id="name" required>
+      </div>
     </div>
+
     <div class="row">
-      <div><label class="req" for="gwa">GWA (1.00 best, 5.00 failing)</label><input id="gwa" inputmode="decimal" required></div>
-      <div><label class="req" for="income">Annual family income (PHP)</label><input id="income" inputmode="numeric" required></div>
+      <div>
+        <label class="req" for="gwa">GWA (1.00 best, 5.00 failing)</label>
+        <input id="gwa" inputmode="decimal" required>
+      </div>
+      <div>
+        <label class="req" for="income">Annual family income (PHP)</label>
+        <input id="income" inputmode="numeric" required>
+      </div>
     </div>
+
     <div class="row">
-      <div><label class="req" for="province">Province</label><select id="province" required><option value="">Loading provinces...</option></select></div>
-      <div><label class="req" for="municipality">City / municipality</label><input id="municipality" required></div>
+      <div>
+        <label class="req" for="province">Province</label>
+        <select id="province" required>
+          <option value="">Loading provinces...</option>
+        </select>
+      </div>
+      <div>
+        <label class="req" for="municipality">City / municipality</label>
+        <input id="municipality" required>
+      </div>
     </div>
-    <label for="essay_score">Essay or extracurricular score (0 to 100, optional; blank counts as 0)</label><input id="essay_score" inputmode="numeric">
+
+    <label for="essay_score">Essay or extracurricular score (0 to 100, optional; blank counts as 0)</label>
+    <input id="essay_score" inputmode="numeric">
+
     <div id="msg" role="alert"></div>
+
     <button id="save" type="submit">Submit application</button>
     <button id="del" type="button" class="danger" hidden>Delete application</button>
   </form>
 </div>
 {% endblock %}
-{% block script %}<script>
-const f = document.getElementById('f'), msg = document.getElementById('msg'), save = document.getElementById('save'), del = document.getElementById('del');
-let mine = null, provincesReady = false;
-const FIELDS = ['student_no','name','gwa','income','province','municipality','essay_score'];
-const REQUIRED = { student_no: 'student number', name: 'full name', gwa: 'GWA', income: 'family income', province: 'province', municipality: 'city or municipality' };
-const KIND = { eligible: 'ok', ineligible: 'bad', pending: 'wait' };
+
+{% block script %}
+<script>
+const f = document.getElementById('f');
+const msg = document.getElementById('msg');
+const save = document.getElementById('save');
+const del = document.getElementById('del');
+
+let mine = null;
+let provincesReady = false;
+
+const FIELDS = [
+  'student_no',
+  'name',
+  'gwa',
+  'income',
+  'province',
+  'municipality',
+  'essay_score'
+];
+
+const REQUIRED = {
+  student_no: 'student number',
+  name: 'full name',
+  gwa: 'GWA',
+  income: 'family income',
+  province: 'province',
+  municipality: 'city or municipality'
+};
+
+const KIND = {
+  eligible: 'ok',
+  ineligible: 'bad',
+  pending: 'wait',
+  approved: 'ok',
+  rejected: 'bad',
+  hold: 'wait'
+};
+
+const DECISION_LABELS = {
+  approve: 'Approved',
+  reject: 'Rejected',
+  hold: 'On hold'
+};
+
 const isNum = s => /^\d+(\.\d+)?$/.test(s);
 
-function fail(text, id) { show(msg, text, 'error'); const n = document.getElementById(id); if (n) n.focus(); }
+function fail(text, id) {
+  show(msg, text, 'error');
+  const n = document.getElementById(id);
+  if (n) n.focus();
+}
+
+function formatPoints(value) {
+  return Number(value || 0).toFixed(2);
+}
 
 async function loadProvinces() {
   if (provincesReady) return;
+
   const sel = document.getElementById('province');
+
   try {
     const d = await api('/api/psgc/provinces');
-    const ph = el('option', 'Select province'); ph.value = '';
-    sel.replaceChildren(ph, ...d.provinces.map(p => { const o = el('option', p); o.value = p; return o; }));
-  } catch (e) {            // API down: let the applicant type the province instead
-    const input = el('input'); input.id = 'province'; input.placeholder = 'Type your province'; input.required = true;
+
+    const ph = el('option', 'Select province');
+    ph.value = '';
+
+    sel.replaceChildren(
+      ph,
+      ...d.provinces.map(p => {
+        const o = el('option', p);
+        o.value = p;
+        return o;
+      })
+    );
+  } catch (e) {
+    const input = el('input');
+    input.id = 'province';
+    input.placeholder = 'Type your province';
+    input.required = true;
+
     sel.replaceWith(input);
-    show(msg, 'Province list is unavailable, please type your province.', 'error');
+
+    show(
+      msg,
+      'Province list is unavailable, please type your province.',
+      'error'
+    );
   }
+
   provincesReady = true;
 }
 
 function showStatus() {
-  const label = mine.status.charAt(0).toUpperCase() + mine.status.slice(1);
-  const parts = [el('span', label, 'badge ' + (KIND[mine.status] || ''))];
+  const label = mine.status.charAt(0).toUpperCase() +
+    mine.status.slice(1);
+
+  const parts = [
+    el('span', label, 'badge ' + (KIND[mine.status] || ''))
+  ];
+
   const note = [];
-  if (mine.rank) note.push('Rank #' + mine.rank + ' \u00B7 Score ' + mine.score);
-  if (mine.reason) note.push(mine.reason);
-  if (note.length) parts.push(el('span', note.join(' \u00B7 '), 'note'));
+
+  if (mine.rank) {
+    note.push('Rank #' + mine.rank);
+  }
+
+  if (
+    mine.score !== null &&
+    mine.score !== undefined &&
+    mine.status === 'eligible'
+  ) {
+    note.push(
+      'Total score: ' + formatPoints(mine.score) + ' / 100'
+    );
+  }
+
+  if (mine.reason) {
+    note.push(mine.reason);
+  }
+
+  if (note.length) {
+    parts.push(el('span', note.join(' · '), 'note'));
+  }
+
   document.getElementById('status').replaceChildren(...parts);
+}
+
+function showCommitteeDecision() {
+  const container = document.getElementById('committee-decision');
+  container.replaceChildren();
+
+  container.append(el('h2', 'Committee Decision'));
+
+  const decision = mine.decision;
+
+  if (!decision) {
+    container.append(
+      el(
+        'p',
+        'No committee decision has been recorded yet. Please wait for the committee to review your application.'
+      )
+    );
+    return;
+  }
+
+  const label = DECISION_LABELS[decision];
+
+  if (!label) {
+    container.append(
+      el('p', 'The committee decision is not recognized.')
+    );
+    return;
+  }
+
+  container.append(
+    el('span', label, 'badge ' + (KIND[decision] || ''))
+  );
+
+  if (decision === 'approve') {
+    container.append(
+      el('p', 'The committee has approved your application.')
+    );
+  } else if (decision === 'reject') {
+    container.append(
+      el('p', 'The committee has rejected your application.')
+    );
+  } else {
+    container.append(
+      el('p', 'Your application is currently on hold.')
+    );
+  }
+}
+
+function showBreakdown() {
+  const container = document.getElementById('score-breakdown');
+  container.replaceChildren();
+
+  if (mine.status === 'pending') {
+    container.append(
+      el('h2', 'Score breakdown'),
+      el(
+        'p',
+        'Your application is pending. Your score will be available after the screening and ranking process.'
+      )
+    );
+    return;
+  }
+
+  if (mine.status === 'ineligible') {
+    container.append(
+      el('h2', 'Eligibility result'),
+      el(
+        'p',
+        mine.reason ||
+        'Your application did not meet the eligibility requirements.'
+      )
+    );
+    return;
+  }
+
+  const breakdown = mine.score_breakdown;
+
+  if (!breakdown) {
+    container.append(
+      el('h2', 'Score breakdown'),
+      el('p', 'Score breakdown is not available yet.')
+    );
+    return;
+  }
+
+  container.append(el('h2', 'Score breakdown'));
+
+  const table = document.createElement('table');
+  const thead = document.createElement('thead');
+  const header = document.createElement('tr');
+
+  ['Criterion', 'Points earned', 'Maximum points'].forEach(label => {
+    header.append(el('th', label));
+  });
+
+  thead.append(header);
+  table.append(thead);
+
+  const tbody = document.createElement('tbody');
+
+  const criteria = [
+    ['GWA', 'gwa'],
+    ['Family income', 'income'],
+    ['Residency', 'residency'],
+    ['Essay', 'essay']
+  ];
+
+  criteria.forEach(([label, key]) => {
+    const item = breakdown[key];
+
+    if (!item) return;
+
+    const tr = document.createElement('tr');
+
+    tr.append(
+      el('td', label),
+      el('td', formatPoints(item.points)),
+      el('td', formatPoints(item.out_of))
+    );
+
+    tbody.append(tr);
+  });
+
+  table.append(tbody);
+  container.append(table);
+
+  container.append(
+    el(
+      'p',
+      'Total score: ' + formatPoints(mine.score) + ' / 100'
+    )
+  );
 }
 
 async function load() {
   const user = await loadNav();
-  if (!user) return location.href = '/login';
-  if (user.role !== 'applicant') return goHome(user);
+
+  if (!user) {
+    return location.href = '/login';
+  }
+
+  if (user.role !== 'applicant') {
+    return goHome(user);
+  }
+
   await loadProvinces();
+
   try {
     mine = await api('/api/my-application');
-    const p = document.getElementById('province');   // keep a saved province even if it is not in the list
-    if (p.tagName === 'SELECT' && mine.province && !Array.from(p.options).some(o => o.value === mine.province)) {
-      const o = el('option', mine.province); o.value = mine.province; p.append(o);
+
+    const p = document.getElementById('province');
+
+    if (
+      p.tagName === 'SELECT' &&
+      mine.province &&
+      !Array.from(p.options).some(o => o.value === mine.province)
+    ) {
+      const o = el('option', mine.province);
+      o.value = mine.province;
+      p.append(o);
     }
-    FIELDS.forEach(k => { document.getElementById(k).value = mine[k] ?? ''; });
+
+    FIELDS.forEach(k => {
+      document.getElementById(k).value = mine[k] ?? '';
+    });
+
     showStatus();
+    showBreakdown();
+    showCommitteeDecision();
+
     save.textContent = 'Save changes';
+
     const locked = mine.status !== 'pending';
+
     del.hidden = locked;
-    if (locked) { FIELDS.forEach(k => document.getElementById(k).disabled = true); save.hidden = true; }
-  } catch (e) { if (e.status !== 404) show(msg, e.message, 'error'); }
+
+    if (locked) {
+      FIELDS.forEach(k => {
+        document.getElementById(k).disabled = true;
+      });
+
+      save.hidden = true;
+    }
+  } catch (e) {
+    if (e.status !== 404) {
+      show(msg, e.message, 'error');
+    }
+  }
 }
 
 f.addEventListener('submit', async (e) => {
-  e.preventDefault(); show(msg, '');
-  const body = {}; FIELDS.forEach(k => body[k] = document.getElementById(k).value.trim());
-  body.income = body.income.replace(/,/g, '');     // accept 120,000
+  e.preventDefault();
+  show(msg, '');
 
-  // 1. every missing required field, listed together
+  const body = {};
+
+  FIELDS.forEach(k => {
+    body[k] = document.getElementById(k).value.trim();
+  });
+
+  body.income = body.income.replace(/,/g, '');
+
   const missing = Object.keys(REQUIRED).filter(k => !body[k]);
-  if (missing.length) return fail('Please enter: ' + missing.map(k => REQUIRED[k]).join(', ') + '.', missing[0]);
 
-  // 2. value checks (the server checks again)
-  if (!isNum(body.gwa) || Number(body.gwa) < 1 || Number(body.gwa) > 5) return fail('GWA must be a number from 1.00 to 5.00.', 'gwa');
-  if (!isNum(body.income)) return fail('Family income must be a number, 0 or more.', 'income');
-  if (body.essay_score && (!isNum(body.essay_score) || Number(body.essay_score) > 100)) return fail('Essay score must be a number from 0 to 100.', 'essay_score');
+  if (missing.length) {
+    return fail(
+      'Please enter: ' + missing.map(k => REQUIRED[k]).join(', ') + '.',
+      missing[0]
+    );
+  }
+
+  if (
+    !isNum(body.gwa) ||
+    Number(body.gwa) < 1 ||
+    Number(body.gwa) > 5
+  ) {
+    return fail(
+      'GWA must be a number from 1.00 to 5.00.',
+      'gwa'
+    );
+  }
+
+  if (!isNum(body.income)) {
+    return fail(
+      'Family income must be a number, 0 or more.',
+      'income'
+    );
+  }
+
+  if (
+    body.essay_score &&
+    (!isNum(body.essay_score) || Number(body.essay_score) > 100)
+  ) {
+    return fail(
+      'Essay score must be a number from 0 to 100.',
+      'essay_score'
+    );
+  }
 
   save.disabled = true;
+
   try {
-    if (mine) await api('/api/applications/' + mine.id, { method: 'PUT', body });
-    else await api('/api/applications', { method: 'POST', body });
-    show(msg, 'Saved. The coordinator will rank applications soon.', 'ok');
+    if (mine) {
+      await api('/api/applications/' + mine.id, {
+        method: 'PUT',
+        body
+      });
+    } else {
+      await api('/api/applications', {
+        method: 'POST',
+        body
+      });
+    }
+
+    show(
+      msg,
+      'Saved. The coordinator will rank applications soon.',
+      'ok'
+    );
+
     await load();
-  } catch (err) { show(msg, err.message, 'error'); }
+
+  } catch (err) {
+    show(msg, err.message, 'error');
+  }
+
   save.disabled = false;
 });
 
 del.addEventListener('click', async () => {
   if (!confirm('Delete your application?')) return;
-  try { await api('/api/applications/' + mine.id, { method: 'DELETE' }); location.reload(); }
-  catch (err) { show(msg, err.message, 'error'); }
+
+  try {
+    await api('/api/applications/' + mine.id, {
+      method: 'DELETE'
+    });
+
+    location.reload();
+
+  } catch (err) {
+    show(msg, err.message, 'error');
+  }
 });
+
 load();
-</script>{% endblock %}
+</script>
+{% endblock %}

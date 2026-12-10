@@ -115,6 +115,75 @@ class TestEvaluationsAndNotice(unittest.TestCase):
         self.assertEqual(self.client.post("/api/evaluations", json={"application_id": first, "decision": "maybe"}).status_code, 400)
         self.assertEqual(self.client.post("/api/evaluations", json={"application_id": 99999, "decision": "hold"}).status_code, 404)
 
+    def test_decisions_follow_application_status_rules(self):
+        # Create a new Pending application as an applicant.
+        login(self.client, "applicant01@scholar.test")
+        pending_response = self.client.post("/api/applications", json=APP)
+        self.assertEqual(pending_response.status_code, 201)
+        pending_id = pending_response.get_json()["id"]
+
+        # Sign in as a committee member.
+        self.client.post("/api/auth/logout")
+        login(self.client, "committee01@scholar.test")
+
+        # Find an existing Ineligible application.
+        ineligible_apps = self.client.get(
+            "/api/applications?status=ineligible"
+        ).get_json()["applications"]
+        self.assertTrue(ineligible_apps)
+        ineligible_id = ineligible_apps[0]["id"]
+
+        # Pending applications must not be approved or rejected.
+        self.assertEqual(
+            self.client.post(
+                "/api/evaluations",
+                json={"application_id": pending_id, "decision": "approve"}
+            ).status_code,
+            409
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/evaluations",
+                json={"application_id": pending_id, "decision": "reject"}
+            ).status_code,
+            409
+        )
+
+        # Pending applications may be placed on hold.
+        self.assertEqual(
+            self.client.post(
+                "/api/evaluations",
+                json={"application_id": pending_id, "decision": "hold"}
+            ).status_code,
+            201
+        )
+
+        # Ineligible applications must not be approved.
+        self.assertEqual(
+            self.client.post(
+                "/api/evaluations",
+                json={"application_id": ineligible_id, "decision": "approve"}
+            ).status_code,
+            409
+        )
+
+        # Ineligible applications may be rejected or placed on hold.
+        self.assertEqual(
+            self.client.post(
+                "/api/evaluations",
+                json={"application_id": ineligible_id, "decision": "reject"}
+            ).status_code,
+            201
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/evaluations",
+                json={"application_id": ineligible_id, "decision": "hold"}
+            ).status_code,
+            201
+        )
+
+
     def test_notice_simulated_without_key_and_failure_path(self):
         login(self.client, "coordinator01@scholar.test")
         first = self.client.get("/api/applications").get_json()["applications"][0]["id"]
