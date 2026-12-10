@@ -1,0 +1,232 @@
+
+{% extends "base.html" %}
+{% block title %}Applicant Dashboard{% endblock %}
+
+{% block content %}
+<div class="card">
+  <h1>Applicant Dashboard</h1>
+  <p>Welcome to your scholarship dashboard. Here you can monitor your application status, eligibility, ranking, and committee decision.</p>
+</div>
+
+<div id="loading" class="card">Loading your application information...</div>
+
+<div id="dashboard-content" hidden>
+  <div class="card">
+    <h2>Application Overview</h2>
+    <div class="stats">
+      <div class="stat">
+        <b id="app-status">-</b>
+        <span>Application Status</span>
+      </div>
+      <div class="stat">
+        <b id="app-rank">-</b>
+        <span>Ranking</span>
+      </div>
+      <div class="stat">
+        <b id="app-score">-</b>
+        <span>Total Score</span>
+      </div>
+      <div class="stat">
+        <b id="app-decision">-</b>
+        <span>Committee Decision</span>
+      </div>
+    </div>
+
+    <h3>Score Breakdown</h3>
+    <div id="score-breakdown">
+      <p>Score breakdown is not available yet.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Application Information</h2>
+    <p><strong>Student Number:</strong> <span id="student-no">-</span></p>
+    <p><strong>Applicant Name:</strong> <span id="app-name">-</span></p>
+    <p><strong>Province:</strong> <span id="app-province">-</span></p>
+    <p><strong>Municipality:</strong> <span id="app-municipality">-</span></p>
+    <p id="eligibility-reason"></p>
+    <a class="btn" href="/apply">View My Application</a>
+  </div>
+
+  <div class="card">
+    <h2>Committee Decision</h2>
+    <p id="decision-message">No committee decision has been recorded yet.</p>
+  </div>
+</div>
+
+<div id="no-application" class="card" hidden>
+  <h2>No Application Submitted</h2>
+  <p>You have not submitted a scholarship application yet.</p>
+  <a class="btn" href="/apply">Apply for Scholarship</a>
+</div>
+
+<div id="error-message" role="alert"></div>
+{% endblock %}
+
+{% block script %}
+<script>
+const loading = document.getElementById('loading');
+const content = document.getElementById('dashboard-content');
+const noApplication = document.getElementById('no-application');
+const errorMessage = document.getElementById('error-message');
+
+const decisions = {
+  approve: 'Approved',
+  reject: 'Rejected',
+  hold: 'On Hold'
+};
+
+function setText(id, value) {
+  document.getElementById(id).textContent = value ?? '-';
+}
+
+function displayScoreBreakdown(data) {
+  const container = document.getElementById('score-breakdown');
+  container.replaceChildren();
+
+  const breakdown = data.score_breakdown;
+
+  if (data.status !== 'eligible' || !breakdown) {
+    const message = document.createElement('p');
+
+    if (data.status === 'pending') {
+      message.textContent =
+        'Your score breakdown will be available after screening and ranking.';
+    } else if (data.status === 'ineligible') {
+      message.textContent =
+        'A score breakdown is not available because your application is ineligible.';
+    } else {
+      message.textContent = 'Score breakdown is not available yet.';
+    }
+
+    container.appendChild(message);
+    return;
+  }
+
+  const criteria = [
+    { key: 'gwa', label: 'GWA' },
+    { key: 'income', label: 'Family Income' },
+    { key: 'residency', label: 'Residency' },
+    { key: 'essay', label: 'Essay' }
+  ];
+
+  const list = document.createElement('ul');
+
+  criteria.forEach(criterion => {
+    const item = breakdown[criterion.key];
+
+    if (!item) return;
+
+    const row = document.createElement('li');
+    row.textContent =
+      criterion.label + ': ' +
+      Number(item.points).toFixed(2) + ' / ' +
+      Number(item.out_of).toFixed(2) + ' points';
+
+    list.appendChild(row);
+  });
+
+  container.appendChild(list);
+}
+
+function displayApplication(data) {
+  setText('app-status', (data.status || 'unknown').toUpperCase());
+
+  setText(
+    'app-rank',
+    data.rank ? '#' + data.rank : 'Not ranked'
+  );
+
+  setText(
+    'app-score',
+    data.score !== null &&
+    data.score !== undefined &&
+    data.status === 'eligible'
+      ? Number(data.score).toFixed(2) + ' / 100'
+      : 'Not available'
+  );
+
+  // Pending applications can only have an On Hold decision.
+  const effectiveDecision =
+    data.status === 'pending' ? 'hold' : data.decision;
+
+  setText(
+    'app-decision',
+    decisions[effectiveDecision] || 'No decision yet'
+  );
+
+  setText('student-no', data.student_no);
+  setText('app-name', data.name);
+  setText('app-province', data.province);
+  setText('app-municipality', data.municipality);
+
+  displayScoreBreakdown(data);
+
+  const reason = document.getElementById('eligibility-reason');
+
+  if (data.status === 'ineligible') {
+    reason.textContent = data.reason ||
+      'Your application did not meet the eligibility requirements.';
+  } else if (data.status === 'pending') {
+    reason.textContent =
+      'Your application is waiting for the screening and ranking process.';
+  } else {
+    reason.textContent =
+      'Your application meets the eligibility requirements.';
+  }
+
+  const decisionMessage = document.getElementById('decision-message');
+
+  if (effectiveDecision === 'approve') {
+    decisionMessage.textContent =
+      'The committee has approved your application.';
+  } else if (effectiveDecision === 'reject') {
+    decisionMessage.textContent =
+      'The committee has rejected your application.';
+  } else if (effectiveDecision === 'hold') {
+    decisionMessage.textContent =
+      'Your application is currently on hold.';
+  } else {
+    decisionMessage.textContent =
+      'No committee decision has been recorded yet. Please wait for the committee to review your application.';
+  }
+
+  loading.hidden = true;
+  content.hidden = false;
+}
+
+async function loadDashboard() {
+  try {
+    const user = await loadNav();
+
+    if (!user) {
+      location.href = '/login';
+      return;
+    }
+
+    if (user.role !== 'applicant') {
+      goHome(user);
+      return;
+    }
+
+    try {
+      const data = await api('/api/my-application');
+      displayApplication(data);
+    } catch (err) {
+      loading.hidden = true;
+
+      if (err.status === 404) {
+        noApplication.hidden = false;
+      } else {
+        throw err;
+      }
+    }
+  } catch (err) {
+    loading.hidden = true;
+    show(errorMessage, err.message, 'error');
+  }
+}
+
+loadDashboard();
+</script>
+{% endblock %}

@@ -1,86 +1,489 @@
+
 {% extends "base.html" %}
 {% block title %}Rankings{% endblock %}
 {% block content %}
-<h1>Ranked applicants</h1>
-<div class="card"><div class="stats" id="stats" aria-live="polite"></div></div>
+<h1>Scholarship Applications</h1>
+
+<div class="card">
+  <div class="stats" id="stats" aria-live="polite"></div>
+</div>
+
 <div class="card">
   <div class="toolbar">
-    <h2>Full ranking</h2>
-    <input id="q" type="search" placeholder="Search by name" aria-label="Search applicants by name">
+    <h2>All applications</h2>
+
+    <input
+      id="q"
+      type="search"
+      placeholder="Search by name or student number"
+      aria-label="Search applicants"
+    >
+
+    <select id="status-filter" aria-label="Filter by application status">
+      <option value="all">All statuses</option>
+      <option value="eligible">Eligible</option>
+      <option value="ineligible">Not eligible</option>
+      <option value="pending">Pending</option>
+    </select>
+
+    <select id="decision-filter" aria-label="Filter by committee decision">
+      <option value="all">All decisions</option>
+      <option value="approve">Approved</option>
+      <option value="reject">Rejected</option>
+      <option value="hold">On Hold</option>
+      <option value="none">No decision yet</option>
+    </select>
   </div>
+
   <div id="notifybox" hidden>
     <label for="notify_email">Send result notices to (email)</label>
     <input id="notify_email" type="email" autocomplete="email">
     <p class="hint">Type the email once, then press Notify on any row.</p>
   </div>
+
   <div id="msg" role="alert"></div>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Rank</th><th>Name</th><th>GWA</th><th>Income</th><th>Score</th><th>Decision</th><th></th></tr></thead>
-    <tbody id="body"><tr><td colspan="7">Loading...</td></tr></tbody>
-  </table></div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Rank</th>
+          <th>Name</th>
+          <th>GWA</th>
+          <th>Income</th>
+          <th>Status</th>
+          <th>Score</th>
+          <th>Score breakdown</th>
+          <th>Decision</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="body">
+        <tr><td colspan="9">Loading applications...</td></tr>
+      </tbody>
+    </table>
+  </div>
 </div>
 {% endblock %}
-{% block script %}<script>
-const msg = document.getElementById('msg'), body = document.getElementById('body');
-let user = null, rows = [];
-const peso = v => '\u20B1' + Number(v).toLocaleString();
-const num2 = v => Number.isFinite(Number(v)) ? Number(v).toFixed(2) : String(v);
 
-function stat(label, value) { const d = el('div', undefined, 'stat'); d.append(el('b', value), el('span', label)); return d; }
-function messageRow(text) { const tr = document.createElement('tr'); const td = el('td', text); td.colSpan = 7; tr.append(td); return tr; }
+{% block script %}
+<script>
+const msg = document.getElementById('msg');
+const body = document.getElementById('body');
 
-function buildRow(x) {
-  const pct = Math.min(100, Math.max(0, Number(x.score) || 0));
-  const bar = el('div', undefined, 'bar'); const fill = document.createElement('span'); fill.style.width = pct + '%'; bar.append(fill);
-  const scoreCell = el('td', num2(x.score)); scoreCell.append(bar);
-  const sel = document.createElement('select'); sel.setAttribute('aria-label', 'Decision for ' + x.name);
-  ['hold', 'approve', 'reject'].forEach(v => { const o = el('option', v); o.value = v; sel.append(o); });
-  if (x.decision) sel.value = x.decision;
-  const actions = el('td');
-  if (user.role === 'committee') {
-    const b = el('button', 'Save'); b.addEventListener('click', async () => {
-      b.disabled = true;
-      try { await api('/api/evaluations', { method: 'POST', body: { application_id: x.id, decision: sel.value } }); show(msg, 'Decision saved for ' + x.name + '.', 'ok'); }
-      catch (e) { show(msg, e.message, 'error'); }
-      b.disabled = false;
-    });
-    actions.append(b);
-  } else {
-    const b = el('button', 'Notify', 'secondary'); b.addEventListener('click', async () => {
-      const input = document.getElementById('notify_email'), email = input.value.trim();
-      if (!email) { show(msg, 'Type the email to send the notice to, in the box above the table.', 'error'); input.focus(); return; }
-      b.disabled = true;
-      try { const r = await api('/api/applications/' + x.id + '/notify', { method: 'POST', body: { email } }); show(msg, 'Notice ' + (r.mode === 'simulated' ? 'simulated (no email key set)' : 'sent') + ' to ' + r.to + '.', 'ok'); }
-      catch (e) { show(msg, e.message, 'error'); }
-      b.disabled = false;
-    });
-    actions.append(b);
-  }
-  const decisionCell = el('td'); decisionCell.append(user.role === 'committee' ? sel : el('span', '-'));
+let user = null;
+let rows = [];
+
+const peso = v => '\u20B1' + Number(v || 0).toLocaleString();
+
+const num2 = v =>
+  Number.isFinite(Number(v)) ? Number(v).toFixed(2) : '-';
+
+function stat(label, value) {
+  const d = el('div', undefined, 'stat');
+  d.append(el('b', value), el('span', label));
+  return d;
+}
+
+function messageRow(text) {
   const tr = document.createElement('tr');
-  tr.dataset.s = (x.name + ' ' + (x.student_no || '')).toLowerCase();
-  tr.append(el('td', '#' + x.rank), el('td', x.name), el('td', num2(x.gwa)), el('td', peso(x.income)), scoreCell, decisionCell, actions);
+  const td = el('td', text);
+  td.colSpan = 9;
+  tr.append(td);
   return tr;
 }
 
-document.getElementById('q').addEventListener('input', (e) => {
-  const q = e.target.value.trim().toLowerCase();
-  rows.forEach(tr => { tr.hidden = q !== '' && !tr.dataset.s.includes(q); });
-});
+function statusLabel(status) {
+  const labels = {
+    eligible: 'Eligible',
+    ineligible: 'Not eligible',
+    pending: 'Pending'
+  };
+
+  return labels[status] || status || 'Unknown';
+}
+
+function decisionLabel(decision) {
+  const labels = {
+    approve: 'Approved',
+    reject: 'Rejected',
+    hold: 'On Hold'
+  };
+
+  return labels[decision] || 'No decision yet';
+}
+
+function breakdownCell(x) {
+  const cell = document.createElement('td');
+  const breakdown = x.score_breakdown;
+
+  if (!breakdown) {
+    cell.textContent = x.status === 'pending'
+      ? 'Available after screening'
+      : 'Not available';
+
+    return cell;
+  }
+
+  const details = document.createElement('details');
+  const summary = el('summary', 'View points');
+  const list = document.createElement('ul');
+
+  const criteria = [
+    ['GWA', 'gwa'],
+    ['Family income', 'income'],
+    ['Residency', 'residency'],
+    ['Essay', 'essay']
+  ];
+
+  criteria.forEach(([label, key]) => {
+    const item = breakdown[key];
+
+    if (!item) return;
+
+    const li = document.createElement('li');
+
+    li.textContent =
+      label + ': ' +
+      num2(item.points) + ' / ' +
+      num2(item.out_of) + ' points';
+
+    list.append(li);
+  });
+
+  details.append(summary, list);
+  cell.append(details);
+
+  return cell;
+}
+
+function buildRow(x) {
+  const isEligible = x.status === 'eligible';
+
+  const scoreCell = el(
+    'td',
+    isEligible ? num2(x.score) : '-'
+  );
+
+  if (isEligible) {
+    const pct = Math.min(100, Math.max(0, Number(x.score) || 0));
+    const bar = el('div', undefined, 'bar');
+    const fill = document.createElement('span');
+
+    fill.style.width = pct + '%';
+    bar.append(fill);
+    scoreCell.append(bar);
+  }
+
+  const sel = document.createElement('select');
+  sel.setAttribute('aria-label', 'Decision for ' + x.name);
+
+  const decisions = [
+    ['hold', 'On Hold'],
+    ['approve', 'Approve'],
+    ['reject', 'Reject']
+  ];
+
+  decisions.forEach(([value, label]) => {
+    const option = el('option', label);
+    option.value = value;
+
+    if (x.status === 'pending' && value !== 'hold') {
+      option.disabled = true;
+    }
+
+    if (x.status === 'ineligible' && value === 'approve') {
+      option.disabled = true;
+    }
+
+    sel.append(option);
+  });
+
+  // Pending applications must always display On Hold.
+  if (x.status === 'pending') {
+    sel.value = 'hold';
+  } else if (x.decision) {
+    const allowedDecision = decisions.find(
+      ([value]) => value === x.decision
+    );
+
+    if (allowedDecision) {
+      sel.value = x.decision;
+    } else {
+      const oldOption = el('option', decisionLabel(x.decision));
+      oldOption.value = x.decision;
+      oldOption.disabled = true;
+      sel.append(oldOption);
+      sel.value = x.decision;
+    }
+  } else {
+    sel.value = 'hold';
+  }
+
+  const actions = el('td');
+
+  if (user.role === 'committee') {
+    const b = el('button', 'Save');
+
+    b.addEventListener('click', async () => {
+      if (x.status === 'pending' && sel.value !== 'hold') {
+        show(
+          msg,
+          'Pending applications can only be placed on hold.',
+          'error'
+        );
+        return;
+      }
+
+      if (x.status === 'ineligible' && sel.value === 'approve') {
+        show(
+          msg,
+          'Ineligible applications cannot be approved.',
+          'error'
+        );
+        return;
+      }
+
+      b.disabled = true;
+
+      try {
+        await api('/api/evaluations', {
+          method: 'POST',
+          body: {
+            application_id: x.id,
+            decision: sel.value
+          }
+        });
+
+        show(msg, 'Decision saved for ' + x.name + '.', 'ok');
+
+        await load();
+
+      } catch (e) {
+        show(msg, e.message, 'error');
+      }
+
+      b.disabled = false;
+    });
+
+    actions.append(b);
+  } else {
+    const b = el('button', 'Notify', 'secondary');
+
+    b.addEventListener('click', async () => {
+      const input = document.getElementById('notify_email');
+      const email = input.value.trim();
+
+      if (!email) {
+        show(
+          msg,
+          'Type the email to send the notice to, in the box above the table.',
+          'error'
+        );
+
+        input.focus();
+        return;
+      }
+
+      b.disabled = true;
+
+      try {
+        const r = await api(
+          '/api/applications/' + x.id + '/notify',
+          {
+            method: 'POST',
+            body: { email }
+          }
+        );
+
+        show(
+          msg,
+          'Notice ' +
+          (r.mode === 'simulated'
+            ? 'simulated (no email key set)'
+            : 'sent') +
+          ' to ' + r.to + '.',
+          'ok'
+        );
+      } catch (e) {
+        show(msg, e.message, 'error');
+      }
+
+      b.disabled = false;
+    });
+
+    actions.append(b);
+  }
+
+  const decisionCell = el('td');
+
+  decisionCell.append(
+    user.role === 'committee'
+      ? sel
+      : el(
+          'span',
+          x.status === 'pending'
+            ? 'On Hold'
+            : decisionLabel(x.decision)
+        )
+  );
+
+  const tr = document.createElement('tr');
+
+  tr.dataset.s = (
+    x.name + ' ' +
+    (x.student_no || '')
+  ).toLowerCase();
+
+  tr.dataset.status = x.status;
+
+  const decision = String(
+    x.status === 'pending' ? 'hold' : (x.decision ?? '')
+  ).trim().toLowerCase();
+
+  tr.dataset.decision = decision || 'none';
+
+  tr.append(
+    el('td', x.rank ? '#' + x.rank : '-'),
+    el('td', x.name),
+    el('td', num2(x.gwa)),
+    el('td', peso(x.income)),
+    el('td', statusLabel(x.status)),
+    scoreCell,
+    breakdownCell(x),
+    decisionCell,
+    actions
+  );
+
+  return tr;
+}
+
+function filterRows() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const selectedStatus = document.getElementById('status-filter').value;
+  const selectedDecision = document.getElementById('decision-filter').value;
+
+  rows.forEach(tr => {
+    const matchesSearch = tr.dataset.s.includes(q);
+
+    const matchesStatus =
+      selectedStatus === 'all' ||
+      tr.dataset.status === selectedStatus;
+
+    const matchesDecision =
+      selectedDecision === 'all' ||
+      tr.dataset.decision === selectedDecision;
+
+    const shouldShow =
+      matchesSearch &&
+      matchesStatus &&
+      matchesDecision;
+
+    tr.hidden = !shouldShow;
+    tr.style.display = shouldShow ? '' : 'none';
+  });
+}
+
+document.getElementById('q').addEventListener('input', filterRows);
+
+document.getElementById('status-filter').addEventListener(
+  'change',
+  filterRows
+);
+
+document.getElementById('decision-filter').addEventListener(
+  'change',
+  filterRows
+);
 
 async function load() {
   user = await loadNav();
-  if (!user) return location.href = '/login';
-  if (user.role === 'applicant') return goHome(user);
-  document.getElementById('notifybox').hidden = user.role !== 'coordinator';
+
+  if (!user) {
+    return location.href = '/login';
+  }
+
+  if (user.role === 'applicant') {
+    return goHome(user);
+  }
+
+  document.getElementById('notifybox').hidden =
+    user.role !== 'coordinator';
+
   try {
-    const [r, a] = await Promise.all([api('/api/rankings'), api('/api/applications')]);
-    const count = s => a.applications.filter(x => x.status === s).length;
-    document.getElementById('stats').replaceChildren(stat('Eligible', count('eligible')), stat('Not eligible', count('ineligible')), stat('Pending', count('pending')), stat('Total applications', a.applications.length));
-    body.replaceChildren(); rows = [];
-    if (!r.rankings.length) body.append(messageRow('No ranked applicants yet. Run the pipeline first.'));
-    r.rankings.forEach(x => { const tr = buildRow(x); rows.push(tr); body.append(tr); });
-  } catch (e) { show(msg, e.message, 'error'); body.replaceChildren(messageRow('Could not load the rankings.')); }
+    const [r, a] = await Promise.all([
+      api('/api/rankings'),
+      api('/api/applications')
+    ]);
+
+    const count = s =>
+      a.applications.filter(x => x.status === s).length;
+
+    document.getElementById('stats').replaceChildren(
+      stat('Eligible', count('eligible')),
+      stat('Not eligible', count('ineligible')),
+      stat('Pending', count('pending')),
+      stat('Total applications', a.applications.length)
+    );
+
+    const rankedById = new Map(
+      r.rankings.map(x => [String(x.id), x])
+    );
+
+    const allApplications = a.applications.map(x => {
+      const ranked = rankedById.get(String(x.id));
+
+      return {
+        ...x,
+        rank: ranked ? ranked.rank : null,
+        score: ranked ? ranked.score : null,
+        score_breakdown: ranked ? ranked.score_breakdown : null
+      };
+    });
+
+    allApplications.sort((x, y) => {
+      const order = {
+        eligible: 1,
+        ineligible: 2,
+        pending: 3
+      };
+
+      const statusDifference =
+        (order[x.status] || 4) - (order[y.status] || 4);
+
+      if (statusDifference !== 0) return statusDifference;
+
+      if (x.status === 'eligible') {
+        return (x.rank || 999999) - (y.rank || 999999);
+      }
+
+      return Number(x.id) - Number(y.id);
+    });
+
+    body.replaceChildren();
+    rows = [];
+
+    if (!allApplications.length) {
+      body.append(messageRow('No applications found.'));
+      return;
+    }
+
+    allApplications.forEach(x => {
+      const tr = buildRow(x);
+      rows.push(tr);
+      body.append(tr);
+    });
+
+    filterRows();
+
+  } catch (e) {
+    show(msg, e.message, 'error');
+    body.replaceChildren(
+      messageRow('Could not load the applications.')
+    );
+  }
 }
+
 load();
-</script>{% endblock %}
+</script>
+{% endblock %}

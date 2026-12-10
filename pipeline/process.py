@@ -1,7 +1,8 @@
+
 """Stage 4: eligibility rules, weighted score, ranking."""
 import config
 from models.applicant import Applicant
-from models.criteria import build_criteria, total_weight
+from models.criteria import build_criteria, total_weight, weighted_breakdown
 from pipeline.base import PipelineStage
 
 
@@ -26,22 +27,43 @@ class ProcessStage(PipelineStage):
 
     def run(self, records):
         results = []
+
         for order, row in enumerate(records):
-            person = Applicant(row["student_no"], row["name"], row["gwa"], row["income"],
-                               row["province"], row["municipality"], row["essay_score"])
+            person = Applicant(
+                row["student_no"],
+                row["name"],
+                row["gwa"],
+                row["income"],
+                row["province"],
+                row["municipality"],
+                row["essay_score"]
+            )
+
             reason = self.eligibility_reason(person)
             out = dict(row, _order=order, rank=None, reason=reason)
+
             if reason:
-                out.update(status="ineligible", score=0.0)
+                out.update(status="ineligible", score=0.0, breakdown={})
             else:
-                out.update(status="eligible", score=round(self.compute_score(person), 2))
+                breakdown = weighted_breakdown(person, self.criteria)
+                out.update(
+                    status="eligible",
+                    score=round(self.compute_score(person), 2),
+                    breakdown=breakdown
+                )
+
             results.append(out)
 
-        # rank: highest score, then lower income, then earlier submission
-        eligible = sorted((r for r in results if r["status"] == "eligible"),
-                          key=lambda r: (-r["score"], r["income"], r["_order"]))
+        # Rank: highest score, then lower income, then earlier submission
+        eligible = sorted(
+            (r for r in results if r["status"] == "eligible"),
+            key=lambda r: (-r["score"], r["income"], r["_order"])
+        )
+
         for position, row in enumerate(eligible, start=1):
             row["rank"] = position
+
         for row in results:
             row.pop("_order")
+
         return results
