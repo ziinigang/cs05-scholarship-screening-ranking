@@ -8,19 +8,26 @@ import config
 from pipeline.exceptions import EmailServiceError
 
 
-def build_message(name, status, rank, score):
+def build_message(name, status, rank, score, decision=None, scholarship=None):
     safe = html.escape(name)
+    program = f" for <b>{html.escape(scholarship)}</b>" if scholarship else ""
     if status == "eligible":
         subject = "Scholarship screening result: you are on the ranked list"
-        body = f"<p>Hello {safe},</p><p>You are ranked <b>#{rank}</b> with a score of {score}.</p>"
+        body = (f"<p>Hello {safe},</p><p>You are ranked <b>#{rank}</b>{program} "
+                f"with a score of {score}.</p>")
     else:
         subject = "Scholarship screening result"
-        body = f"<p>Hello {safe},</p><p>Your application did not meet the eligibility rules this round.</p>"
+        body = (f"<p>Hello {safe},</p><p>Your application{program} did not meet "
+                "the eligibility rules this round.</p>")
+    if decision in config.DECISION_LABELS:
+        label = config.DECISION_LABELS[decision]
+        subject = f"Scholarship decision: {label}"
+        body += f"<p>Committee decision: <b>{html.escape(label)}</b>.</p>"
     return subject, body
 
 
-def send_result_email(to_email, name, status, rank, score):
-    subject, body = build_message(name, status, rank, score)
+def send_result_email(to_email, name, status, rank, score, decision=None, scholarship=None):
+    subject, body = build_message(name, status, rank, score, decision, scholarship)
     key = os.environ.get("EMAIL_API_KEY", "")
     if not key:
         return {"mode": "simulated", "to": to_email, "subject": subject}

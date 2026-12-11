@@ -35,31 +35,29 @@ class GWACriterion(Criterion):
 
 
 class IncomeCriterion(Criterion):
-    """Lower annual family income receives a higher score."""
+    """Lower annual family income receives a higher score (relative to the program's ceiling)."""
+
+    def __init__(self, name, weight, ceiling=None, children=None):
+        super().__init__(name, weight, children)
+        self.ceiling = float(ceiling or config.INCOME_CEILING)
 
     def score(self, applicant):
-        if config.INCOME_CEILING <= 0:
+        if self.ceiling <= 0 or applicant.income >= self.ceiling:
             return 0.0
 
-        if applicant.income >= config.INCOME_CEILING:
-            return 0.0
-
-        result = (
-            1 - applicant.income / config.INCOME_CEILING
-        ) * 100
-
+        result = (1 - applicant.income / self.ceiling) * 100
         return max(0.0, min(100.0, result))
 
 
 class ResidencyCriterion(Criterion):
-    """Applicants from target provinces receive the residency score."""
+    """Applicants from the scholarship's target province receive the residency score."""
+
+    def __init__(self, name, weight, provinces=None, children=None):
+        super().__init__(name, weight, children)
+        self.provinces = set(provinces or config.TARGET_PROVINCES)
 
     def score(self, applicant):
-        return (
-            100.0
-            if applicant.province in config.TARGET_PROVINCES
-            else 0.0
-        )
+        return 100.0 if applicant.province in self.provinces else 0.0
 
 
 class EssayCriterion(Criterion):
@@ -78,15 +76,15 @@ def total_weight(node):
     return sum(total_weight(child) for child in node.children)
 
 
-def build_criteria():
+def build_criteria(target_provinces=None, income_ceiling=None):
     """Build the scholarship scoring criteria using config weights."""
 
     weights = config.WEIGHTS
 
     return [
         GWACriterion("GWA", weights["gwa"]),
-        IncomeCriterion("Family income", weights["income"]),
-        ResidencyCriterion("Residency", weights["residency"]),
+        IncomeCriterion("Family income", weights["income"], income_ceiling),
+        ResidencyCriterion("Residency", weights["residency"], target_provinces),
         EssayCriterion("Essay", weights["essay"]),
     ]
 

@@ -1,4 +1,4 @@
-"""Custom exception classes for the pipeline."""
+"""Custom exception classes for the pipeline and the services."""
 
 
 class PipelineError(Exception):
@@ -25,8 +25,20 @@ class InvalidScoreError(PipelineError):
     """Essay score is not a number from 0 to 100."""
 
 
+class InvalidScholarshipError(PipelineError):
+    """scholarship_id is not a positive whole number."""
+
+
 class DuplicateApplicationError(PipelineError):
-    """The same student number appears more than once."""
+    """The same student number appears more than once for one scholarship."""
+
+
+class ScholarshipError(Exception):
+    """A scholarship program sent by the coordinator has invalid values."""
+
+
+class DocumentError(Exception):
+    """An uploaded document is missing, too large, or not a supported image."""
 
 
 class ServiceError(Exception):

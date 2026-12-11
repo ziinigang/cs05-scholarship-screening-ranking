@@ -25,8 +25,9 @@ class TestStaffAPI(unittest.TestCase):
 
     def test_committee_sees_sorted_rankings(self):
         login(self.client, "committee01@scholar.test")
-        data = self.client.get("/api/rankings").get_json()["rankings"]
+        data = self.client.get("/api/rankings?scholarship_id=1").get_json()["rankings"]
         self.assertGreaterEqual(len(data), 1)
+        self.assertTrue(all(d["scholarship_id"] == 1 for d in data))
         self.assertEqual([d["rank"] for d in data], list(range(1, len(data) + 1)))
 
     def test_application_not_found_404(self):

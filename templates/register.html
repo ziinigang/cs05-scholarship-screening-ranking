@@ -1,46 +1,41 @@
-ï»¿
-{% extends "base.html" %}
-{% block title %}Register{% endblock %}
+{% extends "base_public.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Create an account{% endblock %}
 
 {% block content %}
-<div class="card narrow">
+<div class="auth">
+  <section class="auth-side">
+    <span class="eyebrow">For applicants</span>
+    <h2>One account. Every scholarship you qualify for.</h2>
+    <p>Register once, then apply to any open program, upload your report card and barangay certificate, and follow each application to a decision.</p>
+    <ul class="ticks">
+      <li>Free, and takes less than a minute</li>
+      <li>Your password is stored hashed, never as plain text</li>
+      <li>Committee and coordinator accounts are created by the school</li>
+    </ul>
+  </section>
 
+  <section class="auth-main">
+    <div class="auth-card">
+      <h1>Create your account</h1>
+      <p class="muted">Already registered? <a href="/login" id="to-login">Log in</a>.</p>
 
-  <h1>Register</h1>
+      <form id="f" novalidate>
+        <label class="req" for="name">Full name</label>
+        <input id="name" type="text" autocomplete="name" required placeholder="Juan Dela Cruz">
 
-  <form id="f" novalidate>
-    <label for="name">Full Name</label>
-    <input
-      id="name"
-      type="text"
-      autocomplete="name"
-      placeholder="Enter your full name"
-    >
+        <label class="req" for="email">Email</label>
+        <input id="email" type="email" autocomplete="email" required placeholder="you@example.com">
 
-    <label for="email">Email</label>
-    <input
-      id="email"
-      type="email"
-      autocomplete="email"
-      placeholder="Enter your email"
-    >
+        <label class="req" for="password">Password</label>
+        <input id="password" type="password" autocomplete="new-password" required aria-describedby="pw-hint">
+        <p class="hint" id="pw-hint">At least 8 characters.</p>
 
-    <label for="password">Password</label>
-    <input
-      id="password"
-      type="password"
-      autocomplete="new-password"
-      placeholder="At least 8 characters"
-    >
-
-    <div id="msg" role="alert"></div>
-
-    <button id="go" type="submit">Create Account</button>
-  </form>
-
-  <p class="hint">
-    Already have an account? <a href="/login">Login</a>.
-  </p>
+        <div id="msg" role="alert"></div>
+        <button id="go" type="submit" class="btn-block">Create account {{ icon('arrow') }}</button>
+      </form>
+    </div>
+  </section>
 </div>
 {% endblock %}
 
@@ -49,61 +44,38 @@
 const f = document.getElementById('f');
 const msg = document.getElementById('msg');
 const go = document.getElementById('go');
-
 const nameInput = document.getElementById('name');
 const emailInput = document.getElementById('email');
 const passwordInput = document.getElementById('password');
+const next = safeNext(new URLSearchParams(location.search).get('next'));
+if (next) document.getElementById('to-login').href = '/login?next=' + encodeURIComponent(next);
+
+function fail(text, input) {
+  [nameInput, emailInput, passwordInput].forEach(i => i.setAttribute('aria-invalid', i === input));
+  show(msg, text, 'error');
+  input.focus();
+}
 
 f.addEventListener('submit', async (e) => {
   e.preventDefault();
   show(msg, '');
-
   const name = nameInput.value.trim();
   const email = emailInput.value.trim();
   const password = passwordInput.value;
 
-  if (!name || !email || !password) {
-    return show(msg, 'Please complete all fields.', 'error');
-  }
-
-  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-  if (!emailPattern.test(email)) {
-    return show(
-      msg,
-      'Please enter a valid email address.',
-      'error'
-    );
-  }
-
-  if (password.length < 8) {
-    return show(
-      msg,
-      'Password must be at least 8 characters.',
-      'error'
-    );
-  }
+  if (name.length < 2) return fail('Please enter your full name (at least 2 characters).', nameInput);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('Please enter a valid email address.', emailInput);
+  if (password.length < 8) return fail('Password must be at least 8 characters.', passwordInput);
 
   go.disabled = true;
-  go.textContent = 'Creating Account...';
-
+  go.textContent = 'Creating account...';
   try {
-    const user = await api('/api/auth/register', {
-      method: 'POST',
-      body: { name, email, password }
-    });
-
-    goHome(user);
-
+    const user = await api('/api/auth/register', { method: 'POST', body: { name, email, password } });
+    next ? (location.href = next) : goHome(user);
   } catch (err) {
-    show(
-      msg,
-      err.message || 'Registration failed. Please try again.',
-      'error'
-    );
-
+    fail(err.message || 'Registration failed. Please try again.', err.status === 409 ? emailInput : nameInput);
     go.disabled = false;
-    go.textContent = 'Create Account';
+    go.textContent = 'Create account';
   }
 });
 </script>

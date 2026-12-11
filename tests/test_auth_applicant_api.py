@@ -4,9 +4,10 @@ import unittest
 from unittest.mock import patch
 
 from pipeline.exceptions import PSGCServiceError
-from tests.helpers import login, make_client
+from tests.helpers import login, make_client, upload_required
 
 APP = {
+    "scholarship_id": "1",
     "student_no": "N-100",
     "name": "new applicant",
     "gwa": "1.4",
@@ -213,7 +214,8 @@ class TestApplicantWorkflow(unittest.TestCase):
         )
 
     def test_pending_application_is_ranked_after_pipeline_run(self):
-        self.client.post("/api/applications", json=APP)
+        app_id = self.client.post("/api/applications", json=APP).get_json()["id"]
+        upload_required(self.client, app_id)
         self.client.post("/api/auth/logout")
 
         login(self.client, "coordinator01@scholar.test")
@@ -387,6 +389,7 @@ class TestEvaluationsAndNotice(unittest.TestCase):
         self.assertEqual(application_response.status_code, 201)
 
         app_id = application_response.get_json()["id"]
+        upload_required(self.client, app_id)
 
         self.client.post("/api/auth/logout")
         login(self.client, "coordinator01@scholar.test")

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, brand %}
+{% block body %}
+{% set user = session.get('user') %}
+<div class="announce">
+  Applications for SY 2026&ndash;2027 are open. <a href="/scholarships">See available scholarships &rarr;</a>
+</div>
+<header class="site-nav" id="site-nav">
+  <div class="site-nav-inner">
+    {{ brand() }}
+    <nav class="site-links" aria-label="Main">
+      <a href="/scholarships" {% if request.path.startswith('/scholarships') %}aria-current="page"{% endif %}>Scholarships</a>
+      <a href="/#how-it-works">How it works</a>
+      <a href="/#requirements">Requirements</a>
+      <a href="/architecture" {% if request.path == '/architecture' %}aria-current="page"{% endif %}>Architecture</a>
+      <a href="/compare" {% if request.path == '/compare' %}aria-current="page"{% endif %}>Compare</a>
+    </nav>
+    <div class="site-actions">
+      {% if user %}
+        <a class="btn btn-sm" href="{{ '/applicant-dashboard' if user.role == 'applicant' else '/dashboard' }}">Open dashboard {{ icon('arrow') }}</a>
+      {% else %}
+        <a class="btn btn-ghost btn-sm hide-sm" href="/login">Log in</a>
+        <a class="btn btn-gold btn-sm" href="/register">Apply now</a>
+      {% endif %}
+      <button class="btn-ghost icon-btn nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu"
+              onclick="const n=document.getElementById('site-nav');const o=n.classList.toggle('open');this.setAttribute('aria-expanded',o)">{{ icon('menu') }}</button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div>
+      {{ brand() }}
+      <p style="margin-top:1rem;max-width:22rem">A centralized system for scholarship programs: publish calls, collect applications and documents, rank applicants fairly, and track every decision.</p>
+    </div>
+    <div>
+      <h4>Applicants</h4>
+      <ul>
+        <li><a href="/scholarships">Browse scholarships</a></li>
+        <li><a href="/register">Create an account</a></li>
+        <li><a href="/#requirements">Document requirements</a></li>
+        <li><a href="/#faq">Questions</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Staff</h4>
+      <ul>
+        <li><a href="/login">Committee log in</a></li>
+        <li><a href="/login">Coordinator log in</a></li>
+        <li><a href="/#how-it-works">Ranking process</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>System</h4>
+      <ul>
+        <li><a href="/architecture">Architecture</a></li>
+        <li><a href="/compare">AI slop vs. engineered</a></li>
+        <li><a href="/api/health">API health</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-legal">
+    <span>ELEC4 Python Case Study &middot; CS-05 &middot; Group 2 &middot; SY 2026&ndash;2027</span>
+    <span>Sample data only. Never enter real personal information.</span>
+  </div>
+</footer>
+{% endblock %}

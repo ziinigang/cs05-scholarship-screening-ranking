@@ -1,33 +1,40 @@
-
 """SQLite helpers and schema."""
 import os
 import sqlite3
 
 from flask import current_app
 
+SCHEMA_VERSION = 2   # stored in PRAGMA user_version; 2 = multiple scholarships + documents
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS users (
+TABLES = {
+    "users": """
+CREATE TABLE IF NOT EXISTS {name} (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
     role TEXT NOT NULL CHECK (role IN ('applicant','committee','coordinator')),
     password_hash TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS scholarships (
+)""",
+    "scholarships": """
+CREATE TABLE IF NOT EXISTS {name} (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL,
     sponsor TEXT NOT NULL,
-    slots INTEGER NOT NULL,
-    max_gwa REAL NOT NULL,
-    income_ceiling REAL NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS applications (
+    description TEXT NOT NULL DEFAULT '',
+    slots INTEGER NOT NULL CHECK (slots >= 1),
+    max_gwa REAL NOT NULL DEFAULT 2.0,
+    income_ceiling REAL NOT NULL DEFAULT 250000,
+    target_province TEXT NOT NULL DEFAULT 'Pangasinan',
+    deadline TEXT DEFAULT NULL,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed')),
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+)""",
+    "applications": """
+CREATE TABLE IF NOT EXISTS {name} (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scholarship_id INTEGER NOT NULL DEFAULT 1 REFERENCES scholarships(id),
     user_id INTEGER REFERENCES users(id),
-    student_no TEXT NOT NULL UNIQUE,
+    student_no TEXT NOT NULL,
     name TEXT NOT NULL,
     gwa REAL NOT NULL,
     income REAL NOT NULL,
@@ -38,38 +45,51 @@ CREATE TABLE IF NOT EXISTS applications (
     score REAL,
     rank INTEGER,
     reason TEXT DEFAULT '',
-    submitted_at TEXT DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS evaluations (
+    submitted_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (scholarship_id, student_no)
+)""",
+    "documents": """
+CREATE TABLE IF NOT EXISTS {name} (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    application_id INTEGER NOT NULL REFERENCES applications(id),
+    doc_type TEXT NOT NULL CHECK (doc_type IN ('gwa_proof','residency_proof','income_proof')),
+    stored_name TEXT NOT NULL,
+    original_name TEXT NOT NULL,
+    mime_type TEXT NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    uploaded_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (application_id, doc_type)
+)""",
+    "evaluations": """
+CREATE TABLE IF NOT EXISTS {name} (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     application_id INTEGER NOT NULL REFERENCES applications(id),
     committee_id INTEGER NOT NULL REFERENCES users(id),
-    decision TEXT NOT NULL CHECK (decision IN ('approve','reject','hold')),
+    decision TEXT NOT NULL CHECK (decision IN ('approve','reject','hold','waitlist')),
     remarks TEXT DEFAULT '',
     decided_at TEXT DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS audit_log (
+)""",
+    "audit_log": """
+CREATE TABLE IF NOT EXISTS {name} (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER REFERENCES users(id),
     action TEXT NOT NULL,
     detail TEXT DEFAULT '',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS notifications (
+)""",
+    "notifications": """
+CREATE TABLE IF NOT EXISTS {name} (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id),
     application_id INTEGER NOT NULL REFERENCES applications(id),
-    decision TEXT NOT NULL CHECK (decision IN ('approve','reject','hold')),
+    decision TEXT NOT NULL CHECK (decision IN ('approve','reject','hold','waitlist')),
     title TEXT NOT NULL,
     message TEXT NOT NULL,
     is_read INTEGER NOT NULL DEFAULT 0,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE IF NOT EXISTS pipeline_runs (
+)""",
+    "pipeline_runs": """
+CREATE TABLE IF NOT EXISTS {name} (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     run_id TEXT NOT NULL,
     stage TEXT NOT NULL,
@@ -79,8 +99,27 @@ CREATE TABLE IF NOT EXISTS pipeline_runs (
     rejected INTEGER,
     seconds REAL,
     started_at TEXT
-);
+)""",
+}
+
+EXTRAS = """
+CREATE INDEX IF NOT EXISTS idx_applications_user ON applications(user_id);
+CREATE INDEX IF NOT EXISTS idx_applications_scholarship ON applications(scholarship_id, rank);
+CREATE INDEX IF NOT EXISTS idx_evaluations_application ON evaluations(application_id, id);
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);
+CREATE VIEW IF NOT EXISTS latest_decisions AS
+    SELECT e.application_id, e.decision
+    FROM evaluations e
+    WHERE e.id = (SELECT MAX(id) FROM evaluations WHERE application_id = e.application_id);
 """
+
+# Tables whose shape changed in version 2; older databases are rebuilt with their data kept.
+UPGRADED_TABLES = ("scholarships", "applications", "evaluations", "notifications")
+
+
+def schema_sql():
+    tables = ";\n".join(sql.format(name=name) for name, sql in TABLES.items())
+    return tables + ";\n" + EXTRAS
 
 
 def get_connection(db_path):
@@ -93,79 +132,50 @@ def get_connection(db_path):
     return conn
 
 
-def _migrate_nullable_essay_score(conn):
-    """Allow essay_score to be NULL in existing databases."""
-    columns = conn.execute(
-        "PRAGMA table_info(applications)"
-    ).fetchall()
+# Per-column fixes applied while copying old rows into the new schema.
+COPY_FIXES = {
+    ("scholarships", "slots"): "MAX(COALESCE(slots, 1), 1)",
+}
 
-    essay_column = next(
-        (column for column in columns if column["name"] == "essay_score"),
-        None,
-    )
 
-    if essay_column is None or essay_column["notnull"] == 0:
-        return
+def _rebuild_table(conn, table):
+    """Recreate one table with the current schema and copy the columns both versions share."""
+    old_columns = [c["name"] for c in conn.execute(f"PRAGMA table_info({table})")]
+    conn.execute(f"DROP TABLE IF EXISTS {table}__new")
+    conn.execute(TABLES[table].format(name=f"{table}__new"))
+    new_columns = [c["name"] for c in conn.execute(f"PRAGMA table_info({table}__new)")]
+    shared = [c for c in old_columns if c in new_columns]
+    cols = ", ".join(shared)
+    exprs = ", ".join(COPY_FIXES.get((table, c), c) for c in shared)
+    conn.execute(f"INSERT INTO {table}__new ({cols}) SELECT {exprs} FROM {table}")
+    conn.execute(f"DROP TABLE {table}")
+    conn.execute(f"ALTER TABLE {table}__new RENAME TO {table}")
 
-    foreign_keys_were_enabled = conn.execute(
-        "PRAGMA foreign_keys"
-    ).fetchone()[0]
 
+def _upgrade(conn, existing):
+    """Bring a version 0/1 database up to version 2 without losing rows."""
+    conn.commit()
+    conn.execute("PRAGMA foreign_keys = OFF")
     try:
-        conn.execute("PRAGMA foreign_keys = OFF")
         conn.execute("BEGIN IMMEDIATE")
-
-        conn.execute("""
-            CREATE TABLE applications_new (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER REFERENCES users(id),
-                student_no TEXT NOT NULL UNIQUE,
-                name TEXT NOT NULL,
-                gwa REAL NOT NULL,
-                income REAL NOT NULL,
-                province TEXT NOT NULL,
-                municipality TEXT NOT NULL,
-                essay_score REAL DEFAULT NULL,
-                status TEXT NOT NULL DEFAULT 'pending',
-                score REAL,
-                rank INTEGER,
-                reason TEXT DEFAULT '',
-                submitted_at TEXT DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
-
-        conn.execute("""
-            INSERT INTO applications_new (
-                id, user_id, student_no, name, gwa, income,
-                province, municipality, essay_score, status,
-                score, rank, reason, submitted_at
-            )
-            SELECT
-                id, user_id, student_no, name, gwa, income,
-                province, municipality, essay_score, status,
-                score, rank, reason, submitted_at
-            FROM applications
-        """)
-
-        conn.execute("DROP TABLE applications")
-        conn.execute(
-            "ALTER TABLE applications_new RENAME TO applications"
-        )
-
+        conn.execute("DROP VIEW IF EXISTS latest_decisions")
+        for table in UPGRADED_TABLES:
+            if table in existing:
+                _rebuild_table(conn, table)
         conn.commit()
-
     except Exception:
         conn.rollback()
         raise
 
-    finally:
-        if foreign_keys_were_enabled:
-            conn.execute("PRAGMA foreign_keys = ON")
-
 
 def init_db(conn):
-    conn.executescript(SCHEMA)
-    _migrate_nullable_essay_score(conn)
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    existing = {row[0] for row in conn.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table'")}
+    if version < SCHEMA_VERSION and "applications" in existing:
+        _upgrade(conn, existing)
+    conn.executescript(schema_sql())
+    conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
     conn.commit()
 
 

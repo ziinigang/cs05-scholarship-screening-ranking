@@ -1,35 +1,31 @@
-
-{% extends "base.html" %}
-{% block title %}Audit Trail{% endblock %}
+{% extends "base_app.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Audit trail{% endblock %}
+{% block crumbs %}Workspace / <b>Audit trail</b>{% endblock %}
 
 {% block content %}
-<h1>Audit Trail</h1>
-<p>View the history of actions performed by committee members and coordinators.</p>
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Accountability</span>
+    <h1>Audit trail</h1>
+    <p>Every decision, notification and program change made by the committee and coordinators.</p>
+  </div>
+  <button type="button" id="refreshBtn" class="btn-outline">{{ icon('clock') }} Refresh</button>
+</div>
 
 <div class="card">
-  <div class="toolbar">
-    <h2>Activity Records</h2>
-    <button type="button" id="refreshBtn">Refresh</button>
+  <div class="card-head">
+    <h2>Activity records</h2>
+    <div class="filters" style="margin:0">
+      <div class="input-icon">{{ icon('search') }}<input id="q" type="search" placeholder="Search person or detail" aria-label="Search audit records"></div>
+      <select id="action" aria-label="Filter by action" style="width:auto"><option value="">All actions</option></select>
+    </div>
   </div>
-
-  <p id="auditStatus" role="status">Loading audit records...</p>
-
+  <p id="auditStatus" class="hint" role="status">Loading audit records...</p>
   <div class="table-wrap">
     <table>
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>Performed By</th>
-          <th>Action</th>
-          <th>Details</th>
-          <th>Date and Time</th>
-        </tr>
-      </thead>
-      <tbody id="auditTableBody">
-        <tr>
-          <td colspan="5">Loading records...</td>
-        </tr>
-      </tbody>
+      <thead><tr><th scope="col">ID</th><th scope="col">Performed by</th><th scope="col">Action</th><th scope="col">Details</th><th scope="col">Date and time</th></tr></thead>
+      <tbody id="auditTableBody"><tr><td colspan="5"><div class="skeleton"></div></td></tr></tbody>
     </table>
   </div>
 </div>
@@ -37,91 +33,48 @@
 
 {% block script %}
 <script>
-const auditTableBody = document.getElementById('auditTableBody');
-const auditStatus = document.getElementById('auditStatus');
+const tbody = document.getElementById('auditTableBody');
+const statusText = document.getElementById('auditStatus');
 const refreshBtn = document.getElementById('refreshBtn');
+const ACTION_LABELS = { evaluation: 'Decision', notification_created: 'Notification', delete_application: 'Application deleted',
+  scholarship_created: 'Program created', scholarship_updated: 'Program updated', scholarship_deleted: 'Program deleted' };
+let logs = [];
 
-function addCell(row, value) {
-    const cell = document.createElement('td');
-    cell.textContent = value ?? '-';
-    row.appendChild(cell);
+function render() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const action = document.getElementById('action').value;
+  const shown = logs.filter(l => (!action || l.action === action) &&
+    (!q || ((l.performed_by || '') + ' ' + (l.detail || '')).toLowerCase().includes(q)));
+  tbody.replaceChildren(...shown.map(l => {
+    const tr = document.createElement('tr');
+    const who = el('td'); who.append(el('b', l.performed_by || 'Unknown user'), el('div', l.role || '', 'hint'));
+    const act = el('td'); act.append(el('span', ACTION_LABELS[l.action] || l.action, 'badge plain ' + (l.action === 'evaluation' ? 'ok' : 'gold')));
+    tr.append(el('td', l.id), who, act, el('td', l.detail), el('td', formatDate(l.created_at), 'nowrap'));
+    return tr;
+  }));
+  if (!shown.length) { const tr = document.createElement('tr'); const td = el('td', 'No audit records found.'); td.colSpan = 5; tr.append(td); tbody.append(tr); }
+  statusText.textContent = shown.length + ' of ' + logs.length + ' record(s) shown.';
 }
 
 async function loadAuditLogs() {
-    auditStatus.textContent = 'Loading audit records...';
-    refreshBtn.disabled = true;
-
-    try {
-        const user = await api('/api/auth/me');
-
-        if (!user) {
-            location.href = '/login';
-            return;
-        }
-
-        if (
-            user.role !== 'committee' &&
-            user.role !== 'coordinator'
-        ) {
-            goHome(user);
-            return;
-        }
-
-        const data = await api('/api/audit-log');
-        const logs = data.audit_logs || [];
-
-        auditTableBody.replaceChildren();
-
-        if (logs.length === 0) {
-            const row = document.createElement('tr');
-            const cell = document.createElement('td');
-
-            cell.colSpan = 5;
-            cell.textContent = 'No audit records found.';
-
-            row.appendChild(cell);
-            auditTableBody.appendChild(row);
-
-        } else {
-            logs.forEach(log => {
-                const row = document.createElement('tr');
-
-                addCell(row, log.id);
-                addCell(row, log.performed_by || 'Unknown user');
-                addCell(row, log.action);
-                addCell(row, log.detail);
-                addCell(row, log.created_at);
-
-                auditTableBody.appendChild(row);
-            });
-        }
-
-        auditStatus.textContent =
-            logs.length + ' audit record(s) found.';
-
-    } catch (error) {
-        auditTableBody.replaceChildren();
-
-        const row = document.createElement('tr');
-        const cell = document.createElement('td');
-
-        cell.colSpan = 5;
-        cell.textContent =
-            error.message || 'Unable to load audit records.';
-
-        row.appendChild(cell);
-        auditTableBody.appendChild(row);
-
-        auditStatus.textContent =
-            'Could not load audit records.';
-
-    } finally {
-        refreshBtn.disabled = false;
-    }
+  refreshBtn.disabled = true;
+  try {
+    logs = (await api('/api/audit-log')).audit_logs || [];
+    const select = document.getElementById('action');
+    const current = select.value;
+    select.replaceChildren(el('option', 'All actions'));
+    select.firstChild.value = '';
+    [...new Set(logs.map(l => l.action))].forEach(a => { const o = el('option', ACTION_LABELS[a] || a); o.value = a; select.append(o); });
+    select.value = current;
+    render();
+  } catch (error) {
+    tbody.replaceChildren();
+    statusText.textContent = error.message || 'Could not load audit records.';
+  } finally { refreshBtn.disabled = false; }
 }
-
+document.getElementById('q').addEventListener('input', render);
+document.getElementById('action').addEventListener('change', render);
 refreshBtn.addEventListener('click', loadAuditLogs);
-
 loadAuditLogs();
 </script>
 {% endblock %}

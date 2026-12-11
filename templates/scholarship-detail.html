@@ -1,0 +1,112 @@
+{% extends ("base_app.html" if session.get('user') else "base_public.html") %}
+{% from "_macros.html" import icon %}
+{% block title %}Scholarship details{% endblock %}
+{% block crumbs %}<a href="/scholarships">Scholarships</a> / <b>Details</b>{% endblock %}
+
+{% block content %}
+{% set user = session.get('user') %}
+<div class="{{ '' if user else 'page' }}">
+  <a class="btn btn-ghost btn-sm" href="/scholarships" style="margin-bottom:1rem">{{ icon('back') }} All scholarships</a>
+  <div id="msg" role="alert"></div>
+  <div class="detail-layout" id="detail" hidden>
+    <div>
+      <div class="card">
+        <div class="row-between"><span class="tag" id="d-sponsor"></span><span id="d-status"></span></div>
+        <h1 id="d-title" style="margin-top:.6rem"></h1>
+        <p id="d-desc" class="muted"></p>
+        <div class="stats" style="margin-top:1rem">
+          <div class="stat"><b id="d-slots">–</b><span>slots</span></div>
+          <div class="stat"><b id="d-left">–</b><span>slots left</span></div>
+          <div class="stat"><b id="d-apps">–</b><span>applications</span></div>
+          <div class="stat hl"><b id="d-days">–</b><span>days to deadline</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Requirements</h2>
+        <ul class="checklist" id="d-docs"></ul>
+        <p class="hint">Images only: PNG, JPEG or WEBP, up to 5 MB each.</p>
+      </div>
+
+      <div class="card">
+        <h2>Eligibility and scoring</h2>
+        <dl class="kv">
+          <div><dt>GWA</dt><dd id="d-gwa"></dd></div>
+          <div><dt>Annual family income</dt><dd id="d-income"></dd></div>
+          <div><dt>Residency points</dt><dd id="d-province"></dd></div>
+          <div><dt>Weights</dt><dd>GWA 50% · Income 30% · Residency 10% · Essay 10%</dd></div>
+          <div><dt>Tie-breakers</dt><dd>Lower income, then earlier application</dd></div>
+        </dl>
+      </div>
+    </div>
+
+    <aside class="card sticky">
+      <h3>Slot monitor</h3>
+      <div id="d-meter"></div>
+      <dl class="kv" style="margin-top:1rem">
+        <div><dt>Deadline</dt><dd id="d-deadline"></dd></div>
+        <div><dt>Status</dt><dd id="d-status2"></dd></div>
+      </dl>
+      <div class="form-actions" id="d-actions"></div>
+      <p class="hint" id="d-note"></p>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+const role = {{ (session.get('user') or {}).get('role', '')|tojson }};
+const id = {{ scholarship_id|tojson }};
+
+async function loadDetail() {
+  try {
+    const [p, types] = await Promise.all([api('/api/scholarships/' + id), api('/api/document-types')]);
+    document.title = p.title + ' · Scholarship Management & Ranking';
+    const set = (k, v) => { document.getElementById(k).textContent = v; };
+    set('d-sponsor', p.sponsor); set('d-title', p.title);
+    set('d-desc', p.description || 'No description yet.');
+    document.getElementById('d-status').replaceChildren(scholarshipBadge(p.status));
+    document.getElementById('d-status2').replaceChildren(scholarshipBadge(p.status));
+    set('d-slots', p.slots); set('d-left', p.remaining_slots); set('d-apps', p.applicants);
+    const left = daysLeft(p.deadline);
+    set('d-days', left === null ? '—' : Math.max(0, left));
+    set('d-deadline', p.deadline ? formatDate(p.deadline) : 'No deadline');
+    set('d-gwa', num2(p.max_gwa) + ' or better');
+    set('d-income', 'Up to ' + peso(p.income_ceiling));
+    set('d-province', 'Residents of ' + p.target_province);
+    document.getElementById('d-meter').replaceChildren(slotMeter(p.approved, p.slots));
+
+    const docs = document.getElementById('d-docs');
+    types.document_types.forEach(t => {
+      const li = el('li', t.label + (t.required ? ' (required)' : ''), t.required ? '' : 'optional');
+      docs.append(li);
+    });
+    docs.append(el('li', 'Annual family income amount (required)'));
+
+    const actions = document.getElementById('d-actions');
+    const note = document.getElementById('d-note');
+    if (p.status !== 'Available') {
+      note.textContent = p.status === 'Full Slots'
+        ? 'All slots are filled. New applications are not accepted.'
+        : 'This scholarship is closed.';
+    } else if (!role) {
+      const a = el('a', 'Create an account to apply', 'btn btn-gold btn-block'); a.href = '/register?next=' + encodeURIComponent('/apply?scholarship=' + id);
+      const b = el('a', 'I already have an account', 'btn btn-ghost btn-block'); b.href = '/login?next=' + encodeURIComponent('/apply?scholarship=' + id);
+      actions.append(a, b);
+    } else if (role === 'applicant') {
+      const a = el('a', 'Apply for this scholarship', 'btn btn-block'); a.href = '/apply?scholarship=' + id;
+      actions.append(a);
+    }
+    if (role === 'committee' || role === 'coordinator') {
+      const a = el('a', 'Open ranking', 'btn btn-block'); a.href = '/dashboard?scholarship=' + id;
+      actions.append(a);
+    }
+    document.getElementById('detail').hidden = false;
+  } catch (err) {
+    show(document.getElementById('msg'), err.status === 404 ? 'This scholarship does not exist.' : err.message, 'error');
+  }
+}
+loadDetail();
+</script>
+{% endblock %}

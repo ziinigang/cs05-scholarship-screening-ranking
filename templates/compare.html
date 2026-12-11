@@ -1,48 +1,54 @@
-
-{% extends "base.html" %}
-
-{% block title %}AI slop vs engineered{% endblock %}
+{% extends ("base_app.html" if session.get('user') else "base_public.html") %}
+{% block title %}AI slop vs. engineered{% endblock %}
+{% block crumbs %}About the system / <b>AI slop vs. engineered</b>{% endblock %}
 
 {% block content %}
-<h1>AI slop vs. engineered UI</h1>
-
-<div class="card">
-  <h2>Desktop (1280 x 800)</h2>
-
-  <div class="compare">
-    <figure>
-      <img
-        src="/static/compare/slop-desktop.png"
-        alt="AI slop version on desktop">
-      <figcaption>Before: AI slop</figcaption>
-    </figure>
-
-    <figure>
-      <img
-        src="/static/compare/engineered-desktop.png"
-        alt="Engineered version on desktop">
-      <figcaption>After: engineered</figcaption>
-    </figure>
+<div class="{{ '' if session.get('user') else 'page' }}">
+  <div class="page-head">
+    <div>
+      <span class="eyebrow">Section 9</span>
+      <h1>AI slop vs. engineered UI</h1>
+      <p>The same application form: first generated from one short prompt and accepted as is, then designed, reviewed and tested by the group.</p>
+    </div>
   </div>
-</div>
 
-<div class="card">
-  <h2>Phone (390 x 844)</h2>
+  <div class="card">
+    <h2>Desktop (1280 × 800)</h2>
+    <div class="compare">
+      <figure><img src="/static/compare/slop-desktop.png" alt="AI slop application form on desktop" loading="lazy"><figcaption>Before: AI slop</figcaption></figure>
+      <figure><img src="/static/compare/engineered-desktop.png" alt="Engineered application form on desktop" loading="lazy"><figcaption>After: engineered</figcaption></figure>
+    </div>
+  </div>
 
-  <div class="compare">
-    <figure>
-      <img
-        src="/static/compare/slop-phone.png"
-        alt="AI slop version on phone">
-      <figcaption>Before: AI slop</figcaption>
-    </figure>
+  <div class="card">
+    <h2>Phone (390 × 844)</h2>
+    <div class="compare">
+      <figure><img src="/static/compare/slop-phone.png" alt="AI slop application form on a phone" loading="lazy"><figcaption>Before: AI slop</figcaption></figure>
+      <figure><img src="/static/compare/engineered-phone.png" alt="Engineered application form on a phone" loading="lazy"><figcaption>After: engineered</figcaption></figure>
+    </div>
+  </div>
 
-    <figure>
-      <img
-        src="/static/compare/engineered-phone.png"
-        alt="Engineered version on phone">
-      <figcaption>After: engineered</figcaption>
-    </figure>
+  <div class="card">
+    <h2>One feature before and after: the application form</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Row</th><th scope="col">AI slop (ai-slop/index.html)</th><th scope="col">Engineered (this system)</th></tr></thead>
+        <tbody>
+          <tr><td>Code structure</td><td>One HTML file with inline CSS and script; no backend</td><td>Flask blueprints, services, models and a five-stage pipeline</td></tr>
+          <tr><td>Readability</td><td>Hard-coded province list, magic numbers in the page</td><td>Rules and limits in <code>config.py</code>; small functions with docstrings</td></tr>
+          <tr><td>Validation</td><td>Only a GWA range check in the browser</td><td>Browser checks plus server-side <code>check_row</code> on every POST and PUT</td></tr>
+          <tr><td>Error handling</td><td><code>alert()</code> pop-up; shows "submitted" even though nothing is saved</td><td>One <code>{"error": ...}</code> format, custom exceptions, inline messages, PSGC fallback</td></tr>
+          <tr><td>Security</td><td>No accounts, nothing stored</td><td>Hashed passwords, roles on every endpoint, <code>?</code> placeholders, image signature checks</td></tr>
+          <tr><td>Accessibility</td><td>No live region, no error focus</td><td>Labels on every input, <code>role="alert"</code> messages, focus moves to the bad field, visible focus ring</td></tr>
+          <tr><td>Responsiveness</td><td>Centered single column only</td><td>Grid layouts, off-canvas sidebar, tested at 390 px</td></tr>
+          <tr><td>Performance</td><td>Nothing cached</td><td>PSGC list cached 24 h; indexes on applications and evaluations</td></tr>
+          <tr><td>Tests</td><td>None; fails 8 of 9 shared form checks</td><td>128 unittest cases, external calls mocked; passes all 9 form checks</td></tr>
+          <tr><td>Documentation</td><td>None</td><td>README with 17 sections, architecture page, pipeline diagram</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">The form checks live in <code>tests/form_checks.py</code>. They run against this system in <code>tests/test_form_quality.py</code>
+      and against the slop version in <code>ai-slop/test_slop_form.py</code> (results in <code>docs/slop-test-results.txt</code>).</p>
   </div>
 </div>
 {% endblock %}

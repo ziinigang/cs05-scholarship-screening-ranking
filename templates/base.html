@@ -1,71 +1,24 @@
-
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-
-  <title>{% block title %}Home{% endblock %} | Scholarship Screening</title>
-
-  <link rel="icon" href="data:,">
+  <meta name="theme-color" content="#0d2e18">
+  <meta name="description" content="Publish scholarship programs, collect applications with document evidence, rank applicants automatically, and track every decision.">
+  <title>{% block title %}Home{% endblock %} · Scholarship Management &amp; Ranking</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%231d6f35'/%3E%3Cpath d='M20 9 7 15.5 20 22l13-6.5z' fill='%23e8bd3f'/%3E%3C/svg%3E">
+  <link rel="preload" href="/static/fonts/plus-jakarta-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/css/style.css">
+  {% block head %}{% endblock %}
 </head>
-
-<body>
+<body class="{% block body_class %}{% endblock %}">
+  {% include "_sprite.html" %}
   <a class="skip" href="#main">Skip to content</a>
-
-  <header class="top-header">
-    <div class="top-header-inner">
-      <a href="/" class="brand brand-link">
-        Scholarship Screening &amp; Ranking
-      </a>
-    </div>
-  </header>
-
-  {% set public_pages = ['/', '/login', '/register'] %}
-  {% set is_public_page = request.path in public_pages %}
-
-  <div class="app-layout {% if is_public_page %}public-layout{% endif %}">
-
-    {% if not is_public_page %}
-    <aside class="sidebar">
-      <div class="sidebar-heading">MENU</div>
-
-      <nav
-        id="nav-links"
-        aria-label="Main navigation">
-      </nav>
-    </aside>
-    {% endif %}
-
-    <main id="main">
-      <noscript>
-        <div class="card">
-          This system needs JavaScript. Please enable it and reload the page.
-        </div>
-      </noscript>
-
-      {% block content %}{% endblock %}
-    </main>
-
-  </div>
-
-  <footer>
-    ELEC4 Python Case Study &middot;
-    Scholarship Application Screening and Ranking
-  </footer>
-
+  <noscript><div class="msg error" style="margin:1rem">This system needs JavaScript. Please enable it and reload the page.</div></noscript>
+  {% block body %}{% endblock %}
+  <div class="toast-zone" id="toasts" aria-live="polite"></div>
   <script src="/static/js/app.js"></script>
-
-  {% if not is_public_page %}
-  <script>
-    document.addEventListener('DOMContentLoaded', () => {
-      loadNav();
-    });
-  </script>
-  {% endif %}
-
   {% block script %}{% endblock %}
 </body>
 </html>

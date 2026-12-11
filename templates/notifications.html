@@ -1,132 +1,22 @@
-
-{% extends "base.html" %}
-
+{% extends "base_app.html" %}
+{% from "_macros.html" import icon %}
 {% block title %}Notifications{% endblock %}
+{% block crumbs %}Workspace / <b>Notifications</b>{% endblock %}
 
 {% block content %}
-<style>
-    .notifications-page {
-        max-width: 900px;
-        margin: 0 auto;
-    }
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Inbox</span>
+    <h1>Notifications</h1>
+    <p>Decisions on your applications appear here as soon as the coordinator sends them.</p>
+  </div>
+  <button id="mark-all-read" class="btn-outline" type="button" disabled>{{ icon('check') }} Mark all as read</button>
+</div>
 
-    .notifications-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 12px;
-        margin-bottom: 20px;
-    }
-
-    .notifications-header h1 {
-        margin-bottom: 4px;
-    }
-
-    .notifications-header p {
-        margin-top: 0;
-    }
-
-    .notification-actions {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-    }
-
-    .notification-card {
-        border: 1px solid var(--border, #ddd);
-        border-radius: 10px;
-        padding: 18px;
-        margin-bottom: 14px;
-        background: var(--card, transparent);
-    }
-
-    .notification-card.unread {
-        border-left: 4px solid #2563eb;
-    }
-
-    .notification-card-top {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 8px;
-    }
-
-    .notification-card h3 {
-        margin: 0;
-    }
-
-    .notification-card .notification-message {
-        margin: 12px 0;
-        line-height: 1.6;
-    }
-
-    .notification-card .notification-date {
-        font-size: 0.85rem;
-        opacity: 0.7;
-    }
-
-    .notification-status {
-        font-size: 0.85rem;
-        font-weight: 600;
-    }
-
-    .notification-status.unread {
-        color: #2563eb;
-    }
-
-    .notification-card-actions {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        flex-wrap: wrap;
-        margin-top: 14px;
-    }
-
-    .notification-card-actions a {
-        text-decoration: none;
-    }
-
-    .notification-empty {
-        text-align: center;
-        padding: 40px 20px;
-    }
-</style>
-
-<div class="notifications-page">
-    <div class="notifications-header">
-        <div>
-            <h1>Notifications</h1>
-            <p class="hint">
-                Stay updated on your scholarship application.
-            </p>
-        </div>
-
-        <div class="notification-actions">
-            <button
-                id="mark-all-read"
-                class="secondary"
-                type="button"
-                disabled
-            >
-                Mark All as Read
-            </button>
-        </div>
-    </div>
-
-    <div class="card">
-        <div class="notification-card-top">
-            <h2>All Notifications</h2>
-            <span id="notification-total" class="hint"></span>
-        </div>
-
-        <p id="notification-message" class="hint">
-            Loading notifications...
-        </p>
-
-        <div id="notification-list"></div>
-    </div>
+<div class="card">
+  <div class="card-head"><h2>All notifications</h2><span id="notification-total" class="badge gold plain"></span></div>
+  <p id="notification-message" class="hint" role="status">Loading notifications...</p>
+  <div id="notification-list"></div>
 </div>
 {% endblock %}
 
@@ -137,193 +27,61 @@ const message = document.getElementById('notification-message');
 const total = document.getElementById('notification-total');
 const markAllButton = document.getElementById('mark-all-read');
 
+async function markRead(id) {
+  await api('/api/my-notifications/' + id + '/read', { method: 'POST' });
+}
+
 async function loadNotificationsPage() {
+  try {
+    const data = await api('/api/my-notifications');
+    const notifications = data.notifications || [];
+    const unread = notifications.filter(n => Number(n.is_read) === 0).length;
+    total.textContent = unread + ' unread';
+    markAllButton.disabled = unread === 0;
+    message.textContent = notifications.length ? notifications.length + ' notification(s)' : '';
     list.replaceChildren();
-    message.textContent = 'Loading notifications...';
-    total.textContent = '';
-    markAllButton.disabled = true;
 
-    try {
-        const data = await api('/api/my-notifications');
-        const notifications = data.notifications || [];
-
-        const unreadCount = notifications.filter(
-            item => Number(item.is_read) === 0
-        ).length;
-
-        total.textContent = unreadCount + ' unread';
-        markAllButton.disabled = unreadCount === 0;
-        message.textContent = '';
-
-        if (notifications.length === 0) {
-            const empty = el(
-                'div',
-                undefined,
-                'notification-empty'
-            );
-
-            empty.appendChild(
-                el('h3', 'No notifications yet')
-            );
-
-            empty.appendChild(
-                el(
-                    'p',
-                    'Updates about your scholarship application will appear here.',
-                    'hint'
-                )
-            );
-
-            list.appendChild(empty);
-            return;
-        }
-
-        message.textContent =
-            notifications.length + ' notification(s)';
-
-        notifications.forEach(notification => {
-            const isUnread =
-                Number(notification.is_read) === 0;
-
-            const card = el(
-                'article',
-                undefined,
-                'notification-card' +
-                    (isUnread ? ' unread' : '')
-            );
-
-            const top = el(
-                'div',
-                undefined,
-                'notification-card-top'
-            );
-
-            top.appendChild(
-                el(
-                    'h3',
-                    notification.title || 'Notification'
-                )
-            );
-
-            top.appendChild(
-                el(
-                    'span',
-                    isUnread ? 'Unread' : 'Read',
-                    'notification-status' +
-                        (isUnread ? ' unread' : '')
-                )
-            );
-
-            const notificationText = el(
-                'p',
-                notification.message || '',
-                'notification-message'
-            );
-
-            const date = el(
-                'p',
-                formatNotificationDate(notification.created_at),
-                'notification-date'
-            );
-
-            const actions = el(
-                'div',
-                undefined,
-                'notification-card-actions'
-            );
-
-            const viewLink = el(
-                'a',
-                'View Application Status'
-            );
-
-            viewLink.href = '/applicant-dashboard';
-            actions.appendChild(viewLink);
-
-            if (isUnread) {
-                const readButton = el(
-                    'button',
-                    'Mark as Read',
-                    'secondary'
-                );
-
-                readButton.type = 'button';
-
-                readButton.addEventListener('click', async () => {
-                    readButton.disabled = true;
-                    readButton.textContent = 'Updating...';
-
-                    try {
-                        await api(
-                            '/api/my-notifications/' +
-                                notification.id +
-                                '/read',
-                            { method: 'POST' }
-                        );
-
-                        await loadNotificationsPage();
-
-                    } catch (error) {
-                        readButton.disabled = false;
-                        readButton.textContent = 'Mark as Read';
-
-                        show(
-                            message,
-                            error.message ||
-                                'Unable to update notification.',
-                            'error'
-                        );
-                    }
-                });
-
-                actions.appendChild(readButton);
-            }
-
-            card.append(top, notificationText, date, actions);
-            list.appendChild(card);
-        });
-
-    } catch (error) {
-        message.textContent =
-            error.message || 'Unable to load notifications.';
-        total.textContent = '';
-        markAllButton.disabled = true;
+    if (!notifications.length) {
+      list.append(emptyState('No notifications yet', 'Updates about your scholarship applications will appear here.', 'bell'));
+      return;
     }
+
+    notifications.forEach(n => {
+      const isUnread = Number(n.is_read) === 0;
+      const card = el('article', undefined, 'note-card' + (isUnread ? ' unread' : ''));
+      const dot = el('span', undefined, 'note-dot'); dot.append(svgIcon(isUnread ? 'bell' : 'check'));
+      const bodyBox = el('div');
+      const top = el('div', undefined, 'row-between');
+      top.append(el('b', n.title || 'Notification'), el('span', isUnread ? 'Unread' : 'Read', 'badge plain ' + (isUnread ? 'gold' : '')));
+      const actions = el('div', undefined, 'form-actions'); actions.style.marginTop = '.6rem';
+      const view = el('a', 'View application status', 'btn btn-sm btn-outline'); view.href = '/applicant-dashboard';
+      actions.append(view);
+      if (isUnread) {
+        const read = el('button', 'Mark as read', 'btn-ghost btn-sm'); read.type = 'button';
+        read.addEventListener('click', async () => {
+          read.disabled = true;
+          try { await markRead(n.id); await loadNotificationsPage(); updateUnreadCount(); }
+          catch (err) { read.disabled = false; show(message, err.message, 'error'); }
+        });
+        actions.append(read);
+      }
+      bodyBox.append(top, el('p', n.message || '', 'notification-message'), el('span', formatDate(n.created_at), 'hint'), actions);
+      card.append(dot, bodyBox);
+      list.append(card);
+    });
+  } catch (err) {
+    message.textContent = err.message || 'Unable to load notifications.';
+    markAllButton.disabled = true;
+  }
 }
 
 markAllButton.addEventListener('click', async () => {
-    markAllButton.disabled = true;
-    markAllButton.textContent = 'Updating...';
-
-    try {
-        const data = await api('/api/my-notifications');
-        const notifications = data.notifications || [];
-
-        for (const notification of notifications) {
-            if (Number(notification.is_read) === 0) {
-                await api(
-                    '/api/my-notifications/' +
-                        notification.id +
-                        '/read',
-                    { method: 'POST' }
-                );
-            }
-        }
-
-        markAllButton.textContent = 'Mark All as Read';
-        await loadNotificationsPage();
-
-    } catch (error) {
-        show(
-            message,
-            error.message ||
-                'Unable to mark notifications as read.',
-            'error'
-        );
-
-        markAllButton.disabled = false;
-        markAllButton.textContent = 'Mark All as Read';
-    }
+  markAllButton.disabled = true;
+  try {
+    const data = await api('/api/my-notifications');
+    for (const n of data.notifications) if (Number(n.is_read) === 0) await markRead(n.id);
+    await loadNotificationsPage(); updateUnreadCount();
+  } catch (err) { show(message, err.message, 'error'); markAllButton.disabled = false; }
 });
 
 loadNotificationsPage();

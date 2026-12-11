@@ -1,7 +1,44 @@
+
+# Python virtual environment
 .venv/
+venv/
+
+# Python cache files
 __pycache__/
+*.py[cod]
+*$py.class
+
+# Environment variables and secrets
 .env
-data/app.db
-*.pyc
-data/app_before_essay_fix.db
+.env.*
+!.env.example
+
+# Local databases and backups
 data/*.db
+data/*.sqlite
+data/*.sqlite3
+
+# Uploaded applicant documents
+data/uploads/
+
+# Generated pipeline reports
+data/processed/*
+!data/processed/.gitkeep
+
+# Keep sample input data
+!data/raw/
+!data/raw/applications_sample.csv
+
+# Test and development artifacts
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# IDE and editor files
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
