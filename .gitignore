@@ -4,3 +4,4 @@ __pycache__/
 data/app.db
 *.pyc
 data/app_before_essay_fix.db
+data/*.db
