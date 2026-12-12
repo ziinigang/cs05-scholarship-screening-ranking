@@ -1,179 +1,129 @@
-
-{% extends "base.html" %}
+{% extends "base_app.html" %}
+{% from "_macros.html" import icon %}
 {% block title %}Pipeline{% endblock %}
+{% block crumbs %}Workspace / <b>Pipeline</b>{% endblock %}
 
 {% block content %}
-<h1>Processing pipeline</h1>
+{% set user = session.get('user') %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Processing pipeline</span>
+    <h1>Screening &amp; ranking pipeline</h1>
+    <p>Acquire → Validate → Clean → Process → Store. Every stage logs records in, records out, rejects and run time.</p>
+  </div>
+</div>
 
 <div class="card">
   <h2>Stages</h2>
   <pre class="mermaid">
 flowchart LR
-  A[Acquire: CSV upload + stored applications] --> B[Validate]
+  A[Acquire: CSV + stored applications] --> B[Validate]
   B -->|valid| C[Clean]
   B -->|invalid| X[Rejected with reason]
-  C --> D[Process: eligibility, weighted score, rank]
+  C -->|duplicate| X
+  C --> D[Process: documents, eligibility, score, rank]
   D --> E[(SQLite)]
+  D --> R[[report CSV]]
   E --> F[REST API /api/rankings]
-  F --> G[Committee dashboard]
+  F --> G[Dashboard]
   </pre>
 </div>
 
 <div class="card">
-  <h2>Last run <span id="run" class="hint"></span></h2>
+  <div class="card-head"><h2>Last run</h2><span id="run" class="badge plain"></span></div>
   <div id="msg" role="alert"></div>
   <div class="table-wrap">
     <table>
-      <thead>
-        <tr>
-          <th>Stage</th>
-          <th>Status</th>
-          <th>In</th>
-          <th>Out</th>
-          <th>Rejected</th>
-          <th>Seconds</th>
-        </tr>
-      </thead>
-      <tbody id="body"></tbody>
+      <thead><tr><th scope="col">Stage</th><th scope="col">Status</th><th scope="col">In</th><th scope="col">Out</th><th scope="col">Rejected</th><th scope="col">Seconds</th></tr></thead>
+      <tbody id="body"><tr><td colspan="6"><div class="skeleton"></div></td></tr></tbody>
     </table>
   </div>
 </div>
 
-<div class="card" id="runbox" hidden>
+{% if user.role == 'coordinator' %}
+<div class="card" id="runbox">
   <h2>Run the pipeline</h2>
-  <label for="file">Optional CSV of applications</label>
-  <input id="file" type="file" accept=".csv">
-  <p class="hint">
-    Without a file, the stored applications are re-scored and re-ranked.
-  </p>
-  <button id="runbtn">Run now</button>
-  <div id="rej"></div>
+  <p class="muted">Without a file, the stored applications are re-screened and re-ranked. A CSV adds or updates applications.</p>
+  <div class="field-row">
+    <div>
+      <label for="file">Optional CSV of applications</label>
+      <input id="file" type="file" accept=".csv" aria-describedby="csv-hint">
+      <p class="hint" id="csv-hint">Columns: scholarship_id (optional), student_no, name, gwa, income, province, municipality, essay_score.</p>
+    </div>
+    <div>
+      <label for="scholarship">Scholarship for rows without scholarship_id</label>
+      <select id="scholarship"></select>
+    </div>
+  </div>
+  <div class="form-actions"><button id="runbtn" type="button">{{ icon('flow') }} <span>Run now</span></button></div>
+  <div id="rej" class="stack" style="margin-top:1rem"></div>
 </div>
+{% endif %}
 {% endblock %}
 
 {% block script %}
 <script type="module">
 import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.esm.min.mjs';
-
-mermaid.initialize({
-  startOnLoad: true,
-  theme: matchMedia('(prefers-color-scheme: dark)').matches
-    ? 'dark'
-    : 'default'
-});
-
+const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+mermaid.initialize({ startOnLoad: true, theme: 'base', themeVariables: {
+  primaryColor: dark ? '#16391f' : '#f0f7f1', primaryBorderColor: '#228b22', primaryTextColor: dark ? '#e8f1ea' : '#10241a',
+  lineColor: '#b8860b', fontFamily: 'Plus Jakarta Sans, system-ui, sans-serif' } });
+</script>
+<script>
 const msg = document.getElementById('msg');
 const body = document.getElementById('body');
 
 function render(stages) {
   if (!stages || !stages.length) {
-    const tr = document.createElement('tr');
-    const td = el('td', 'No run yet.');
-    td.colSpan = 6;
-    tr.append(td);
-    body.replaceChildren(tr);
-    return;
+    const tr = document.createElement('tr'); const td = el('td', 'No run yet.'); td.colSpan = 6; tr.append(td);
+    body.replaceChildren(tr); return;
   }
-
   body.replaceChildren(...stages.map(s => {
     const tr = document.createElement('tr');
-    const status = el('td');
-
-    status.append(
-      el(
-        'span',
-        s.status,
-        'badge ' + (s.status === 'done' ? 'ok' : 'bad')
-      )
-    );
-
-    tr.append(
-      el('td', s.stage),
-      status,
-      el('td', String(s.records_in)),
-      el('td', String(s.records_out)),
-      el('td', String(s.rejected)),
-      el('td', String(s.seconds))
-    );
-
+    const st = el('td'); st.append(el('span', s.status, 'badge ' + (s.status === 'done' ? 'ok' : 'bad')));
+    tr.append(el('td', s.stage), st, el('td', s.records_in), el('td', s.records_out),
+              el('td', String(s.rejected)), el('td', String(s.seconds)));
     return tr;
   }));
 }
 
 async function load() {
-  const user = await api('/api/auth/me');
-
-  if (!user) {
-    return location.href = '/login';
-  }
-
-  if (user.role === 'applicant') {
-    return goHome(user);
-  }
-
-  document.getElementById('runbox').hidden =
-    user.role !== 'coordinator';
-
   try {
     const d = await api('/api/pipeline/runs');
-
-    document.getElementById('run').textContent =
-      d.run_id || '(no run yet)';
-
+    document.getElementById('run').textContent = d.started_at ? 'Started ' + d.started_at : 'No run yet';
     render(d.stages);
-  } catch (e) {
-    show(msg, e.message, 'error');
-  }
+  } catch (e) { show(msg, e.message, 'error'); }
 }
 
-document.getElementById('runbtn').addEventListener(
-  'click',
-  async (ev) => {
-    const b = ev.target;
-    b.disabled = true;
-    b.textContent = 'Running...';
-    show(msg, '');
+const runbtn = document.getElementById('runbtn');
+if (runbtn) {
+  api('/api/scholarships').then(d => {
+    const sel = document.getElementById('scholarship');
+    d.scholarships.forEach(p => { const o = el('option', '#' + p.id + ' ' + p.title); o.value = p.id; sel.append(o); });
+  }).catch(() => {});
 
+  runbtn.addEventListener('click', async () => {
+    runbtn.disabled = true;
+    runbtn.querySelector('span').textContent = 'Running...';
+    show(msg, '');
     const fd = new FormData();
     const file = document.getElementById('file').files[0];
-
-    if (file) {
-      fd.append('file', file);
-    }
-
+    if (file) fd.append('file', file);
+    fd.append('scholarship_id', document.getElementById('scholarship').value);
     try {
-      const d = await api('/api/pipeline/run', {
-        method: 'POST',
-        body: fd
-      });
-
-      document.getElementById('run').textContent = d.run_id;
+      const d = await api('/api/pipeline/run', { method: 'POST', body: fd });
+      document.getElementById('run').textContent = 'Started ' + d.started_at;
       render(d.stages);
-
-      document.getElementById('rej').replaceChildren(
-        ...d.rejected.map(r =>
-          el(
-            'div',
-            r.stage + ' | ' + r.student_no + ' | ' + r.reason,
-            'hint'
-          )
-        )
-      );
-
-      show(
-        msg,
-        'Pipeline finished. ' + d.rejected.length + ' row(s) rejected.',
-        'ok'
-      );
-    } catch (e) {
-      show(msg, e.message, 'error');
-    }
-
-    b.disabled = false;
-    b.textContent = 'Run now';
-  }
-);
-
+      document.getElementById('rej').replaceChildren(...d.rejected.map(r => {
+        const box = el('div', undefined, 'reason bad'); box.append(svgIcon('alert'), el('span', r.stage + ' · ' + (r.student_no || 'no student no.') + ' · ' + r.reason));
+        return box;
+      }));
+      show(msg, 'Pipeline finished. ' + d.rejected.length + ' row(s) rejected.', 'ok');
+    } catch (e) { show(msg, e.message, 'error'); }
+    runbtn.disabled = false;
+    runbtn.querySelector('span').textContent = 'Run now';
+  });
+}
 load();
 </script>
 {% endblock %}

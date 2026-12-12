@@ -1,228 +1,189 @@
-
 // Shared helpers for every page.
 
 async function api(path, options = {}) {
   const init = { credentials: 'same-origin', ...options };
 
   if (init.body && !(init.body instanceof FormData)) {
-    init.headers = {
-      'Content-Type': 'application/json',
-      ...(init.headers || {})
-    };
-
+    init.headers = { 'Content-Type': 'application/json', ...(init.headers || {}) };
     init.body = JSON.stringify(init.body);
   }
 
   let res;
-
   try {
     res = await fetch(path, init);
   } catch (e) {
-    const err = new Error(
-      'Cannot reach the server. Check your connection.'
-    );
-
+    const err = new Error('Cannot reach the server. Check your connection and try again.');
     err.status = 0;
     throw err;
   }
 
   let data = null;
-
   if (res.status !== 204) {
-    try {
-      data = await res.json();
-    } catch (e) {
-      data = null;
-    }
+    try { data = await res.json(); } catch (e) { data = null; }
   }
 
   if (!res.ok) {
-    const err = new Error(
-      (data && data.error) || 'Something went wrong'
-    );
-
+    const err = new Error((data && data.error) || 'Something went wrong. Please try again.');
     err.status = res.status;
     throw err;
   }
-
   return data;
 }
 
+// Current user or null (no error when signed out).
+async function currentUser() {
+  try { return await api('/api/auth/me'); } catch (e) { return null; }
+}
+
 function show(node, text, kind) {
+  if (!node) return;
   node.textContent = text || '';
-  node.className = text ? 'msg ' + kind : '';
+  node.className = text ? 'msg ' + (kind || 'info') : '';
 }
 
 function el(tag, text, cls) {
   const node = document.createElement(tag);
-
-  if (text !== undefined) {
-    node.textContent = text;
-  }
-
-  if (cls) {
-    node.className = cls;
-  }
-
+  if (text !== undefined && text !== null) node.textContent = text;
+  if (cls) node.className = cls;
   return node;
 }
 
-function formatNotificationDate(value) {
+function svgIcon(name) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(ns, 'use');
+  use.setAttribute('href', '#i-' + name);
+  svg.appendChild(use);
+  return svg;
+}
+
+function toast(text, kind) {
+  const zone = document.getElementById('toasts');
+  if (!zone) return;
+  const t = el('div', text, 'toast' + (kind === 'error' ? ' error' : ''));
+  zone.appendChild(t);
+  setTimeout(() => t.remove(), 4200);
+}
+
+const peso = v => '₱' + Number(v || 0).toLocaleString('en-PH', { maximumFractionDigits: 0 });
+const num2 = v => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)))
+  ? '-' : Number(v).toFixed(2);
+
+function formatDate(value) {
   if (!value) return '';
+  const d = new Date(String(value).length <= 10 ? value + 'T00:00:00' : value.replace(' ', 'T') + 'Z');
+  if (Number.isNaN(d.getTime())) return value;
+  return String(value).length <= 10
+    ? d.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' })
+    : d.toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' });
+}
+const formatNotificationDate = formatDate;
 
-  const date = new Date(value.replace(' ', 'T') + 'Z');
-
-  if (Number.isNaN(date.getTime())) {
-    return value;
-  }
-
-  return date.toLocaleString();
+function daysLeft(deadline) {
+  if (!deadline) return null;
+  const end = new Date(deadline + 'T23:59:59');
+  return Math.ceil((end - new Date()) / 86400000);
 }
 
-// Adds a normal Notifications sidebar link without a bell or popup.
-function addNotificationLink(nav) {
-  const link = el('a', 'Notifications', 'sidebar-link');
+// Badges ---------------------------------------------------------------
+const SCHOLARSHIP_STATUS_CLASS = { 'Available': 's-available', 'Full Slots': 's-full', 'Closed': 's-closed' };
+const TRACKING_CLASS = {
+  'Pending': 't-pending', 'Under Review': 't-under-review', 'Approved': 't-approved',
+  'Rejected': 't-rejected', 'Waitlisted': 't-waitlisted'
+};
+const DECISION_LABELS = { approve: 'Approved', reject: 'Rejected', hold: 'On Hold', waitlist: 'Waitlisted' };
+const SCREENING_LABELS = { eligible: 'Eligible', ineligible: 'Not eligible', pending: 'Pending' };
 
-  link.href = '/notifications';
-
-  if (location.pathname === '/notifications') {
-    link.setAttribute('aria-current', 'page');
-  }
-
-  nav.appendChild(link);
-
-  async function updateUnreadCount() {
-    try {
-      const data = await api('/api/my-notifications');
-      const notifications = data.notifications || [];
-
-      const unread = notifications.filter(
-        item => Number(item.is_read) === 0
-      ).length;
-
-      const oldCount = link.querySelector('.notification-count');
-
-      if (oldCount) {
-        oldCount.remove();
-      }
-
-      if (unread > 0) {
-        const count = el(
-          'span',
-          unread > 99 ? '99+' : String(unread),
-          'notification-count'
-        );
-
-        link.appendChild(count);
-      }
-    } catch (err) {
-      console.error(
-        'Unable to load notification count:',
-        err
-      );
-    }
-  }
-
-  updateUnreadCount();
+function scholarshipBadge(status) {
+  return el('span', status, 'badge ' + (SCHOLARSHIP_STATUS_CLASS[status] || ''));
+}
+function trackingBadge(status) {
+  return el('span', status, 'badge ' + (TRACKING_CLASS[status] || ''));
 }
 
-async function loadNav() {
-  const nav = document.getElementById('nav-links');
+function slotMeter(approved, slots) {
+  const wrap = el('div');
+  const label = el('div', undefined, 'meter-label');
+  label.append(el('span', approved + ' of ' + slots + ' slots filled'),
+               el('span', Math.max(0, slots - approved) + ' left'));
+  const meter = el('div', undefined, 'meter' + (approved >= slots ? ' full' : ''));
+  const fill = el('span');
+  fill.style.width = Math.min(100, slots ? (approved / slots) * 100 : 0) + '%';
+  meter.append(fill);
+  wrap.append(label, meter);
+  return wrap;
+}
 
-  if (!nav) return null;
+function emptyState(title, text, iconName) {
+  const box = el('div', undefined, 'empty');
+  box.append(svgIcon(iconName || 'info'), el('h3', title), el('p', text));
+  return box;
+}
 
-  // Prevent multiple calls from adding duplicate links.
-  if (nav.dataset.loading === 'true') {
-    return null;
-  }
+// Scholarship card used on the landing and listing pages.
+function programCard(p, canApply = true) {
+  const card = el('article', undefined, 'program-card');
+  const top = el('div', undefined, 'row-between');
+  top.append(el('span', p.sponsor, 'tag'), scholarshipBadge(p.status));
+  const h = el('h3'); const a = el('a', p.title); a.href = '/scholarships/' + p.id; h.append(a);
+  const meta = el('div', undefined, 'program-meta');
+  const left = daysLeft(p.deadline);
+  [['cap', 'GWA ' + num2(p.max_gwa) + ' or better'], ['wallet', 'Up to ' + peso(p.income_ceiling)],
+   ['calendar', left === null ? 'No deadline' : (left >= 0 ? left + ' days left' : 'Deadline passed')], ['users', p.applicants + ' applied']]
+    .forEach(([ic, text]) => { const d = el('div'); d.append(svgIcon(ic), el('span', text)); meta.append(d); });
+  const actions = el('div', undefined, 'program-actions');
+  const view = el('a', 'Details', 'btn btn-outline btn-sm'); view.href = '/scholarships/' + p.id;
+  const apply = el('a', p.status === 'Available' ? 'Apply' : p.status, 'btn btn-sm');
+  if (p.status === 'Available') { apply.href = '/apply?scholarship=' + p.id; }
+  else { apply.setAttribute('aria-disabled', 'true'); apply.classList.add('btn-ghost'); }
+  actions.append(view);
+  if (canApply) actions.append(apply);
+  card.append(top, h, meta, slotMeter(p.approved, p.slots), actions);
+  return card;
+}
 
-  nav.dataset.loading = 'true';
+// Only allow same-site paths for ?next= redirects.
+function safeNext(value) {
+  return value && value.startsWith('/') && !value.startsWith('//') ? value : null;
+}
 
-  let user = null;
+function goHome(user) {
+  if (!user) { location.href = '/login'; return; }
+  location.href = user.role === 'applicant' ? '/applicant-dashboard' : '/dashboard';
+}
 
+// Sidebar: unread notification count and logout ------------------------
+async function updateUnreadCount() {
+  const link = document.getElementById('nav-notifications');
+  if (!link) return;
   try {
-    user = await api('/api/auth/me');
-  } catch (e) {
-    user = null;
-  }
-
-  nav.replaceChildren();
-
-  const add = (href, label) => {
-    const a = el('a', label, 'sidebar-link');
-
-    a.href = href;
-
-    if (href === location.pathname) {
-      a.setAttribute('aria-current', 'page');
+    const data = await api('/api/my-notifications');
+    const unread = (data.notifications || []).filter(n => Number(n.is_read) === 0).length;
+    const old = link.querySelector('.nav-count');
+    if (old) old.remove();
+    if (unread > 0) {
+      const badge = el('span', unread > 99 ? '99+' : String(unread), 'nav-count');
+      badge.setAttribute('aria-label', unread + ' unread');
+      link.appendChild(badge);
     }
+  } catch (err) { /* the count is optional */ }
+}
 
-    nav.appendChild(a);
-  };
-
-  // Navigation for users who are not logged in.
-  if (!user) {
-    add('/login', 'Login');
-    add('/register', 'Register');
-  } else if (user.role === 'applicant') {
-    // Applicant navigation.
-    add('/applicant-dashboard', 'Dashboard');
-    add('/apply', 'My Application');
-
-    addNotificationLink(nav);
-  } else {
-    // Committee and coordinator navigation.
-    add('/dashboard', 'Dashboard');
-    add('/pipeline', 'Pipeline');
-
-    if (
-      user.role === 'committee' ||
-      user.role === 'coordinator'
-    ) {
-      add('/audit-trail', 'Audit Trail');
-    }
-  }
-
-  // Shared navigation links.
-  add('/architecture', 'Architecture');
-  add('/compare', 'Compare');
-
-  // Logout button for logged-in users.
-  if (user) {
-    const out = el('button', 'Logout', 'sidebar-link');
-
-    out.type = 'button';
-    out.title = 'Signed in as ' + user.name;
-
+document.addEventListener('DOMContentLoaded', () => {
+  updateUnreadCount();
+  const out = document.getElementById('logout');
+  if (out) {
     out.addEventListener('click', async () => {
-      try {
-        await api('/api/auth/logout', {
-          method: 'POST'
-        });
-      } catch (e) {
-        // Continue to login even if logout request fails.
-      }
-
+      try { await api('/api/auth/logout', { method: 'POST' }); } catch (e) { /* continue */ }
       location.href = '/login';
     });
-
-    nav.appendChild(out);
   }
-
-  nav.dataset.loading = 'false';
-
-  return user;
-}
-
-// Redirect users to the correct dashboard after login or registration.
-function goHome(user) {
-  if (!user) {
-    location.href = '/login';
-    return;
-  }
-
-  location.href =
-    user.role === 'applicant'
-      ? '/applicant-dashboard'
-      : '/dashboard';
-}
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      const shell = document.getElementById('shell');
+      if (shell) shell.classList.remove('nav-open');
+    }
+  });
+});

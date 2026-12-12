@@ -1,348 +1,162 @@
-
-{% extends "base.html" %}
-
-{% block title %}System Architecture{% endblock %}
+{% extends ("base_app.html" if session.get('user') else "base_public.html") %}
+{% block title %}System architecture{% endblock %}
+{% block crumbs %}About the system / <b>Architecture</b>{% endblock %}
 
 {% block content %}
-<style>
-.architecture-page {
-    max-width: 1000px;
-    margin: 0 auto;
-}
-
-.architecture-page h1 {
-    margin-top: 0;
-}
-
-.architecture-page h2 {
-    margin: 1.6rem 0 .6rem;
-    font-size: 1.2rem;
-}
-
-.architecture-card {
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: .8rem 1rem;
-    background: var(--card);
-    margin-bottom: .6rem;
-}
-
-.architecture-layer {
-    border-left: 6px solid var(--line);
-}
-
-.architecture-items {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .5rem;
-    margin-top: .5rem;
-}
-
-.architecture-item {
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: .4rem .65rem;
-    font-size: .92rem;
-}
-
-.architecture-item small {
-    display: block;
-    color: var(--muted);
-}
-
-.architecture-live {
-    border-left: 5px solid #1d7a46;
-}
-
-.architecture-inactive {
-    border-left: 5px solid #8a5a00;
-}
-
-.architecture-simulated {
-    border-left: 5px solid #6b3fa0;
-}
-
-.architecture-planned {
-    border-left: 5px dashed #5b6675;
-}
-
-.architecture-link {
-    text-align: center;
-    color: var(--muted);
-    font-size: .85rem;
-    padding: .3rem;
-}
-
-.architecture-legend,
-.architecture-flow {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .5rem;
-    align-items: center;
-}
-
-.architecture-legend span,
-.architecture-flow b {
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: .25rem .6rem;
-    font-size: .9rem;
-}
-
-.architecture-legend span {
-    border-radius: 999px;
-}
-
-.architecture-flow b {
-    font-weight: 600;
-}
-
-.architecture-page ol {
-    margin: .3rem 0 0;
-    padding-left: 1.3rem;
-}
-
-.architecture-page li {
-    margin-bottom: .3rem;
-}
-
-@media (max-width: 600px) {
-    .architecture-card {
-        padding: .75rem;
-    }
-
-    .architecture-flow {
-        align-items: stretch;
-    }
-}
-</style>
-
-<div class="architecture-page">
-
-<h1>Scholarship Application Screening and Ranking: System Architecture</h1>
-
-<p>
-    ELEC4-B Group 2 (CS-05), PSU BSIT IV, SY 2026-2027.
-    Applicants submit their GWA, family income, and residency.
-    A Python pipeline validates and cleans the data, applies eligibility
-    rules, computes weighted scores, and ranks eligible applicants.
-    The committee reviews applications and records decisions.
-    Applicants can view their application status and receive
-    in-system notifications about committee decisions.
-</p>
-
-<div class="architecture-card">
-    <div class="architecture-legend" aria-label="Status legend">
-        <span class="architecture-live">Live: built and running</span>
-        <span class="architecture-inactive">Inactive: configured but not active</span>
-        <span class="architecture-simulated">Simulated: works without the real service</span>
-        <span class="architecture-planned">Planned: not built yet</span>
+<div class="{{ '' if session.get('user') else 'page' }}" style="max-width:1060px">
+  <div class="page-head">
+    <div>
+      <span class="eyebrow">System architecture</span>
+      <h1>Scholarship Management &amp; Ranking System</h1>
+      <p>ELEC4-B Group 2 (CS-05), PSU BSIT IV, SY 2026&ndash;2027. Coordinators publish several scholarship programs, each with its own
+        slots and rules. Applicants register, apply to programs and upload image evidence (report card or Form 137, barangay certificate).
+        A Python pipeline validates and cleans the data, checks documents and eligibility, computes weighted scores and ranks applicants
+        inside each program. The committee decides within the slots, and applicants follow a five-step status: Pending, Under Review,
+        Approved, Rejected or Waitlisted.</p>
     </div>
-</div>
+  </div>
 
-<h2>System Layers</h2>
-
-<div class="architecture-card architecture-layer">
-    <b>Users</b>
-    <div class="architecture-items">
-        <div class="architecture-item architecture-live">
-            Applicant
-            <small>Registers, submits, and views own application</small>
-        </div>
-        <div class="architecture-item architecture-live">
-            Committee Member
-            <small>Reviews applications, rankings, and records decisions</small>
-        </div>
-        <div class="architecture-item architecture-live">
-            Coordinator
-            <small>Runs pipeline, uploads CSV, and sends in-system notifications</small>
-        </div>
+  <div class="card">
+    <div class="arch-legend" aria-label="Status legend">
+      <span class="live">Live: built and running</span>
+      <span class="inactive">Inactive: set up but not switched on</span>
+      <span class="simulated">Simulated: works without the real service</span>
+      <span class="planned">Planned: not built yet</span>
     </div>
-</div>
+  </div>
 
-<div class="architecture-link">HTTPS</div>
+  <h2 style="margin-top:1.6rem">Layered architecture</h2>
 
-<div class="architecture-card architecture-layer">
-    <b>Hosting and Delivery</b>
-    <div class="architecture-items">
-        <div class="architecture-item architecture-live">
-            Render Web Service
-            <small>Hosts the deployed application</small>
-        </div>
-        <div class="architecture-item architecture-live">
-            GitHub Repository
-            <small>Source code and pull requests</small>
-        </div>
+  <div class="card arch-layer"><b>Users</b>
+    <div class="arch-items">
+      <div class="arch-item live">Applicant<small>Registers, applies to several programs, uploads documents, tracks status</small></div>
+      <div class="arch-item live">Committee member<small>Reviews rankings and documents, approves / rejects / holds / waitlists</small></div>
+      <div class="arch-item live">Coordinator (administrator)<small>Manages programs and slots, runs the pipeline, sends notifications</small></div>
     </div>
-</div>
+  </div>
+  <div class="arch-link">HTTPS</div>
 
-<div class="architecture-link">HTML, CSS, JavaScript</div>
-
-<div class="architecture-card architecture-layer">
-    <b>Frontend</b>
-    <div class="architecture-items">
-        <div class="architecture-item architecture-live">Login and Registration</div>
-        <div class="architecture-item architecture-live">Applicant Form</div>
-        <div class="architecture-item architecture-live">Applicant Dashboard</div>
-        <div class="architecture-item architecture-live">Notifications Page</div>
-        <div class="architecture-item architecture-live">Committee Dashboard</div>
-        <div class="architecture-item architecture-live">Pipeline Page</div>
-        <div class="architecture-item architecture-live">Audit Trail</div>
-        <div class="architecture-item architecture-live">Architecture and Compare Pages</div>
+  <div class="card arch-layer"><b>Hosting and delivery</b>
+    <div class="arch-items">
+      <div class="arch-item live">Render web service (free plan)<small>gunicorn wsgi:app · seeds itself when the disk is empty</small></div>
+      <div class="arch-item live">GitHub repository<small>Feature branches and pull requests</small></div>
+      <div class="arch-item live">Google Fonts and jsDelivr CDN<small>Plus Jakarta Sans, Fraunces, Mermaid 10</small></div>
     </div>
-</div>
+  </div>
+  <div class="arch-link">HTML · CSS · JavaScript (Jinja templates)</div>
 
-<div class="architecture-link">HTTPS · JSON (/api)</div>
-
-<div class="architecture-card architecture-layer">
-    <b>Backend (Flask)</b>
-    <div class="architecture-items">
-        <div class="architecture-item architecture-live">
-            routes/auth_routes.py
-            <small>Registration, login, and session management</small>
-        </div>
-        <div class="architecture-item architecture-live">
-            routes/application_routes.py
-            <small>Applications, rankings, evaluations, and notifications</small>
-        </div>
-        <div class="architecture-item architecture-live">
-            routes/pipeline_routes.py
-            <small>Pipeline execution and status</small>
-        </div>
-        <div class="architecture-item architecture-live">
-            services/psgc.py
-            <small>Province data from the PSGC API</small>
-        </div>
-        <div class="architecture-item architecture-live">
-            pipeline/ and models/
-            <small>Validation, scoring, ranking, and business logic</small>
-        </div>
+  <div class="card arch-layer"><b>Frontend</b>
+    <div class="arch-items">
+      <div class="arch-item live">Landing page<small>Live stats, open programs, stage tabs, FAQ</small></div>
+      <div class="arch-item live">Scholarship listing and details<small>Search, status filters, slot monitor</small></div>
+      <div class="arch-item live">Login and registration</div>
+      <div class="arch-item live">Application form<small>Validation, image drop zones with preview</small></div>
+      <div class="arch-item live">Applicant dashboard<small>Status timeline, documents, score breakdown</small></div>
+      <div class="arch-item live">Notifications</div>
+      <div class="arch-item live">Rankings and decisions<small>Per-program ranking, documents viewer, CSV export</small></div>
+      <div class="arch-item live">Manage scholarships<small>Create, edit, close, delete programs</small></div>
+      <div class="arch-item live">Pipeline, audit trail, architecture, compare</div>
     </div>
-</div>
+  </div>
+  <div class="arch-link">HTTPS · JSON and multipart (/api)</div>
 
-<div class="architecture-link">SQL queries with parameterized values</div>
-
-<div class="architecture-card architecture-layer">
-    <b>Data (SQLite)</b>
-    <div class="architecture-items">
-        <div class="architecture-item architecture-live">users</div>
-        <div class="architecture-item architecture-live">scholarships</div>
-        <div class="architecture-item architecture-live">applications</div>
-        <div class="architecture-item architecture-live">evaluations</div>
-        <div class="architecture-item architecture-live">notifications</div>
-        <div class="architecture-item architecture-live">audit_log</div>
-        <div class="architecture-item architecture-live">pipeline_runs</div>
+  <div class="card arch-layer"><b>Backend (Flask 3, Python 3.11+)</b>
+    <div class="arch-items">
+      <div class="arch-item live">routes/auth_routes.py<small>Register, login, logout, session</small></div>
+      <div class="arch-item live">routes/scholarship_routes.py<small>Program CRUD, public listing, stats</small></div>
+      <div class="arch-item live">routes/application_routes.py<small>Applications, rankings, CSV export, PSGC</small></div>
+      <div class="arch-item live">routes/document_routes.py<small>Upload, list, view, delete images</small></div>
+      <div class="arch-item live">routes/evaluation_routes.py<small>Decisions with slot limits, notifications, audit log</small></div>
+      <div class="arch-item live">routes/pipeline_routes.py<small>Run pipeline, last run status</small></div>
+      <div class="arch-item live">services/<small>psgc.py, documents.py, email.py</small></div>
+      <div class="arch-item live">models/<small>Applicant, Scholarship, criteria classes, tracking status</small></div>
+      <div class="arch-item live">pipeline/<small>Acquire, Validate, Clean, Process, Store stages</small></div>
     </div>
-</div>
+  </div>
+  <div class="arch-link">SQL with ? placeholders · file storage for images</div>
 
-<div class="architecture-link">HTTPS · External API requests with timeouts</div>
-
-<div class="architecture-card architecture-layer">
-    <b>External Services</b>
-    <div class="architecture-items">
-        <div class="architecture-item architecture-live">
-            PSGC Provinces API
-            <small>Provides province data, cached for 24 hours</small>
-        </div>
-        <div class="architecture-item architecture-inactive">
-            Resend Email API
-            <small>Email service is not used by the current in-system notification feature</small>
-        </div>
-        <div class="architecture-item architecture-planned">
-            Payments
-            <small>Not required for this case study</small>
-        </div>
+  <div class="card arch-layer"><b>Data</b>
+    <div class="arch-items">
+      <div class="arch-item live">users</div><div class="arch-item live">scholarships</div>
+      <div class="arch-item live">applications<small>unique per (scholarship, student no.)</small></div>
+      <div class="arch-item live">documents<small>image metadata; files in data/uploads</small></div>
+      <div class="arch-item live">evaluations</div><div class="arch-item live">notifications</div>
+      <div class="arch-item live">audit_log</div><div class="arch-item live">pipeline_runs</div>
+      <div class="arch-item live">latest_decisions (view)</div>
+      <div class="arch-item live">data/processed/last_run_report.csv</div>
     </div>
-</div>
+  </div>
+  <div class="arch-link">HTTPS · external API calls with timeouts</div>
 
-<h2>Build and Deployment Pipeline</h2>
-
-<div class="architecture-card">
-    <div class="architecture-flow">
-        <b>Local Development</b>
-        →
-        <b>GitHub Pull Requests</b>
-        →
-        <b>Render Build</b>
-        →
-        <b>
-            <a href="https://cs05-scholarship-screening-ranking.onrender.com"
-               target="_blank"
-               rel="noopener noreferrer">
-                Live Application
-            </a>
-        </b>
+  <div class="card arch-layer"><b>External APIs and payments</b>
+    <div class="arch-items">
+      <div class="arch-item live">PSGC provinces API<small>Province list and check; 5 s timeout; cached 24 h</small></div>
+      <div class="arch-item simulated">Resend email API<small>Email copy of decisions; simulated when EMAIL_API_KEY is empty, live when set</small></div>
+      <div class="arch-item planned">Payments<small>Not needed: the system collects no money</small></div>
     </div>
-    <p>
-        Render installs the project dependencies using
-        <code>pip install -r requirements.txt</code> before running the application.
-    </p>
-</div>
+  </div>
 
-<h2>Processing Pipeline</h2>
-
-<div class="architecture-card">
-    <div class="architecture-flow">
-        <b>Acquire</b> →
-        <b>Validate</b> →
-        <b>Clean</b> →
-        <b>Process</b> →
-        <b>Store</b> →
-        <b>REST API</b> →
-        <b>Dashboard</b>
+  <h2 style="margin-top:1.6rem">Build and deployment pipeline</h2>
+  <div class="card">
+    <div class="stage-flow">
+      <b class="live">Local development</b> → <b class="live">GitHub pull request</b> → <b class="live">Render build: pip install -r requirements.txt</b>
+      → <b class="live"><a href="https://cs05-scholarship-screening-ranking.onrender.com" target="_blank" rel="noopener noreferrer">Live URL</a></b>
     </div>
-    <p>
-        Invalid rows and duplicates are rejected with a reason.
-        Each pipeline stage records its input, output, status, and processing
-        time in <code>pipeline_runs</code>.
-    </p>
-</div>
+    <p class="hint">Start command: <code>gunicorn wsgi:app</code>. Free plan: no permanent disk, so the database and uploaded images reset on restart and are seeded again.</p>
+  </div>
 
-<h2>Key Runtime Flows</h2>
+  <h2 style="margin-top:1.6rem">Processing pipeline</h2>
+  <div class="card">
+    <div class="stage-flow"><b>Acquire</b> → <b>Validate</b> → <b>Clean</b> → <b>Process</b> → <b>Store</b> → <b>REST API</b> → <b>Dashboard</b></div>
+    <p class="hint">Bad rows and duplicates (same student number in the same program) are rejected with a reason. Online applications without
+      both required documents stay Pending. Each stage writes its input, output, rejects, status and time to <code>pipeline_runs</code>.</p>
+  </div>
 
-<div class="architecture-card">
-    <b>1. Applying for a Scholarship</b>
-    <ol>
-        <li>The applicant registers or logs in using an account.</li>
-        <li>The application form loads province data from <code>GET /api/psgc/provinces</code>.</li>
-        <li>The applicant submits the form through <code>POST /api/applications</code>.</li>
-        <li>The server validates the submitted information using <code>check_row</code>.</li>
-        <li>The application is saved with a pending status.</li>
-        <li>The applicant can view the application status through the dashboard.</li>
-    </ol>
-</div>
+  <h2 style="margin-top:1.6rem">Key runtime flows</h2>
+  <div class="grid grid-2">
+    <div class="card"><b>1. Applying for a scholarship</b>
+      <ol>
+        <li>The applicant opens a program marked Available and clicks Apply.</li>
+        <li>The form loads provinces from <code>GET /api/psgc/provinces</code> (cached PSGC data).</li>
+        <li><code>POST /api/applications</code> checks the fields with <code>check_row</code> and that the program is still Available.</li>
+        <li>Each image goes to <code>POST /api/applications/:id/documents</code>; the server reads its signature, size and type.</li>
+        <li>The application is saved as Pending; the dashboard shows what is still missing.</li>
+      </ol>
+    </div>
+    <div class="card"><b>2. Screening, ranking and decisions</b>
+      <ol>
+        <li>The coordinator runs the pipeline (optionally with a CSV).</li>
+        <li>Rows are validated, cleaned, checked for documents and for the program's own GWA and income rules.</li>
+        <li>Eligible applicants are scored and ranked inside each program; results are stored and logged.</li>
+        <li>The committee approves within the slots; when slots are full, approval is refused (409) and the applicant is waitlisted.</li>
+        <li>Each decision writes an evaluation and an audit record.</li>
+      </ol>
+    </div>
+    <div class="card"><b>3. Notifying an applicant</b>
+      <ol>
+        <li>The coordinator clicks Notify on a decided application.</li>
+        <li>An in-system notification is saved (duplicates of the same decision are skipped).</li>
+        <li>An email copy is sent through Resend, or simulated when no key is set; an email failure never blocks the notice.</li>
+        <li>The applicant sees the unread count in the sidebar and marks it as read.</li>
+      </ol>
+    </div>
+    <div class="card"><b>4. Managing programs and slots</b>
+      <ol>
+        <li>The coordinator creates or edits a program on Manage scholarships.</li>
+        <li><code>validate_payload</code> checks title, slots, GWA, ceiling, deadline and state.</li>
+        <li>The status is computed each time: Closed (closed or past deadline), Full Slots (approved ≥ slots) or Available.</li>
+        <li>A program with applications can be closed but not deleted.</li>
+      </ol>
+    </div>
+  </div>
 
-<div class="architecture-card">
-    <b>2. Screening, Ranking, and Committee Decisions</b>
-    <ol>
-        <li>The coordinator opens the Pipeline page and runs the screening process.</li>
-        <li>Applications are validated, cleaned, scored, and ranked.</li>
-        <li>Results are saved and pipeline stages are logged.</li>
-        <li>The committee reviews the applications and rankings.</li>
-        <li>The committee records an approval, rejection, or hold decision.</li>
-        <li>The decision and its audit record are saved in the database.</li>
-    </ol>
-</div>
-
-<div class="architecture-card">
-    <b>3. Applicant Notifications</b>
-    <ol>
-        <li>The coordinator creates an in-system notification for an applicant with a registered account.</li>
-        <li>The notification is saved in the <code>notifications</code> table.</li>
-        <li>The applicant sees the unread notification count in the sidebar.</li>
-        <li>The applicant opens the Notifications page to review the message.</li>
-        <li>The applicant can view the application status and mark the notification as read.</li>
-    </ol>
-</div>
-
-<h2>Not Included in the Current Implementation</h2>
-
-<div class="architecture-card">
+  <h2 style="margin-top:1.6rem">Not built yet</h2>
+  <div class="card">
     <ul>
-        <li>Actual email delivery through Resend is not used by the current notification feature.</li>
-        <li>Payment processing is not required for this case study.</li>
+      <li>Live email needs a Resend API key in <code>EMAIL_API_KEY</code>; without it, emails are simulated.</li>
+      <li>Payments are not part of this case study.</li>
+      <li>Uploaded images are kept on the server disk; on Render's free plan they reset with the database (a cloud bucket is planned).</li>
     </ul>
-</div>
-
+  </div>
 </div>
 {% endblock %}

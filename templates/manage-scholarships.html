@@ -1,0 +1,176 @@
+{% extends "base_app.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Manage scholarships{% endblock %}
+{% block crumbs %}Workspace / <b>Manage scholarships</b>{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Coordinator (administrator)</span>
+    <h1>Manage scholarships</h1>
+    <p>Add programs, set slots and rules, and open or close them. Status updates by itself when slots fill or the deadline passes.</p>
+  </div>
+  <button type="button" id="new">{{ icon('plus') }} New scholarship</button>
+</div>
+
+<div class="stats" id="stats" style="margin-bottom:1.25rem"></div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>All programs</h2>
+    <div class="input-icon" style="flex:0 1 320px">{{ icon('search') }}<input id="q" type="search" placeholder="Search title or sponsor" aria-label="Search programs"></div>
+  </div>
+  <div id="msg" role="alert"></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Scholarship</th><th scope="col">Status</th><th scope="col">Slots</th>
+        <th scope="col">Rules</th><th scope="col">Deadline</th><th scope="col">Applied</th><th scope="col">Actions</th></tr></thead>
+      <tbody id="body"><tr><td colspan="7"><div class="skeleton"></div></td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<dialog id="editor" aria-labelledby="editor-title">
+  <form id="f" novalidate>
+    <div class="dialog-head">
+      <h2 id="editor-title">New scholarship</h2>
+      <button type="button" class="icon-btn" aria-label="Close" data-close>{{ icon('x') }}</button>
+    </div>
+    <div class="dialog-body">
+      <label class="req" for="title" style="margin-top:0">Title</label>
+      <input id="title" required maxlength="120" placeholder="Provincial Government Merit Scholarship">
+      <div class="field-row">
+        <div><label class="req" for="sponsor">Sponsor</label><input id="sponsor" required maxlength="120"></div>
+        <div><label class="req" for="slots">Slots</label><input id="slots" type="number" min="1" max="1000" required></div>
+      </div>
+      <label for="description">Description</label>
+      <textarea id="description" maxlength="1000" placeholder="Who is this program for?"></textarea>
+      <div class="field-row">
+        <div><label class="req" for="max_gwa">Maximum GWA (eligibility)</label><input id="max_gwa" inputmode="decimal" required></div>
+        <div><label class="req" for="income_ceiling">Income ceiling (PHP / year)</label><input id="income_ceiling" inputmode="numeric" required></div>
+      </div>
+      <div class="field-row">
+        <div><label for="target_province">Residency target province</label><input id="target_province" placeholder="Pangasinan"></div>
+        <div><label for="deadline">Deadline</label><input id="deadline" type="date"></div>
+      </div>
+      <label for="state">Accepting applications?</label>
+      <select id="state"><option value="open">Open</option><option value="closed">Closed</option></select>
+      <div id="form-msg" role="alert"></div>
+      <div class="form-actions">
+        <button type="submit" id="save">{{ icon('check') }} <span>Save scholarship</span></button>
+        <button type="button" class="btn-ghost" data-close>Cancel</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+{% endblock %}
+
+{% block script %}
+<script>
+const dialog = document.getElementById('editor');
+const f = document.getElementById('f');
+const formMsg = document.getElementById('form-msg');
+const FIELDS = ['title', 'sponsor', 'slots', 'description', 'max_gwa', 'income_ceiling', 'target_province', 'deadline', 'state'];
+let programs = [];
+let editing = null;
+
+dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
+
+function openEditor(p) {
+  editing = p || null;
+  document.getElementById('editor-title').textContent = p ? 'Edit scholarship' : 'New scholarship';
+  const values = p || { slots: 10, max_gwa: '2.00', income_ceiling: 250000, target_province: 'Pangasinan', state: 'open' };
+  FIELDS.forEach(k => { const n = document.getElementById(k); n.value = values[k] ?? ''; n.removeAttribute('aria-invalid'); });
+  show(formMsg, '');
+  dialog.showModal();
+  document.getElementById('title').focus();
+}
+document.getElementById('new').addEventListener('click', () => openEditor(null));
+
+function fail(text, id) {
+  show(formMsg, text, 'error');
+  const n = document.getElementById(id); n.setAttribute('aria-invalid', 'true'); n.focus();
+}
+
+f.addEventListener('submit', async e => {
+  e.preventDefault();
+  const body = {};
+  FIELDS.forEach(k => { body[k] = document.getElementById(k).value.trim(); });
+  body.income_ceiling = body.income_ceiling.replace(/[,\s₱]/g, '');
+  if (body.title.length < 3) return fail('Title must be at least 3 characters.', 'title');
+  if (!body.sponsor) return fail('Sponsor is required.', 'sponsor');
+  if (!/^\d+$/.test(body.slots) || Number(body.slots) < 1) return fail('Slots must be a whole number, 1 or more.', 'slots');
+  if (!(Number(body.max_gwa) >= 1 && Number(body.max_gwa) <= 5)) return fail('Maximum GWA must be from 1.00 to 5.00.', 'max_gwa');
+  if (!(Number(body.income_ceiling) > 0)) return fail('Income ceiling must be more than 0.', 'income_ceiling');
+
+  const save = document.getElementById('save');
+  save.disabled = true;
+  try {
+    if (editing) await api('/api/scholarships/' + editing.id, { method: 'PUT', body });
+    else await api('/api/scholarships', { method: 'POST', body });
+    dialog.close();
+    toast(editing ? 'Scholarship updated.' : 'Scholarship created.');
+    await load();
+  } catch (err) { show(formMsg, err.message, 'error'); }
+  save.disabled = false;
+});
+
+async function quickUpdate(p, changes, done) {
+  try {
+    await api('/api/scholarships/' + p.id, { method: 'PUT', body: { ...p, ...changes } });
+    toast(done);
+    await load();
+  } catch (err) { show(document.getElementById('msg'), err.message, 'error'); }
+}
+
+function row(p) {
+  const tr = document.createElement('tr');
+  tr.dataset.s = (p.title + ' ' + p.sponsor).toLowerCase();
+  const name = el('td'); name.style.minWidth = '230px';
+  const link = el('a', p.title); link.href = '/scholarships/' + p.id;
+  link.style.fontWeight = '700'; link.style.textDecoration = 'none';
+  name.append(link, el('div', p.sponsor, 'hint'));
+  const status = el('td'); status.append(scholarshipBadge(p.status));
+  const slots = el('td'); slots.style.minWidth = '170px'; slots.append(slotMeter(p.approved, p.slots));
+  const rules = el('td', 'GWA ≤ ' + num2(p.max_gwa) + ' · ' + peso(p.income_ceiling), 'small');
+  const actions = el('td');
+  const box = el('div', undefined, 'row-between'); box.style.justifyContent = 'flex-start'; box.style.flexWrap = 'nowrap';
+  const edit = el('button', undefined, 'btn-outline btn-sm'); edit.type = 'button'; edit.append(svgIcon('edit'), el('span', 'Edit'));
+  edit.addEventListener('click', () => openEditor(p));
+  const toggle = el('button', p.state === 'open' ? 'Close' : 'Reopen', 'btn-ghost btn-sm'); toggle.type = 'button';
+  toggle.addEventListener('click', () => quickUpdate(p, { state: p.state === 'open' ? 'closed' : 'open' },
+    p.title + (p.state === 'open' ? ' closed.' : ' reopened.')));
+  const del = el('button', undefined, 'btn-danger btn-sm icon-btn'); del.type = 'button';
+  del.setAttribute('aria-label', 'Delete ' + p.title); del.append(svgIcon('trash'));
+  del.disabled = p.applicants > 0; del.title = p.applicants ? 'Has applications: close it instead' : 'Delete';
+  del.addEventListener('click', async () => {
+    if (!window.confirm('Delete "' + p.title + '"? This cannot be undone.')) return;
+    try { await api('/api/scholarships/' + p.id, { method: 'DELETE' }); toast('Scholarship deleted.'); await load(); }
+    catch (err) { show(document.getElementById('msg'), err.message, 'error'); }
+  });
+  box.append(edit, toggle, del); actions.append(box);
+  tr.append(name, status, slots, rules, el('td', p.deadline ? formatDate(p.deadline) : '—', 'nowrap'), el('td', p.applicants), actions);
+  return tr;
+}
+
+function filter() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  document.querySelectorAll('#body tr[data-s]').forEach(tr => { tr.hidden = !tr.dataset.s.includes(q); });
+}
+document.getElementById('q').addEventListener('input', filter);
+
+async function load() {
+  try {
+    programs = (await api('/api/scholarships')).scholarships;
+    const count = s => programs.filter(p => p.status === s).length;
+    const stat = (l, v, hl) => { const d = el('div', undefined, 'stat' + (hl ? ' hl' : '')); d.append(el('b', v), el('span', l)); return d; };
+    document.getElementById('stats').replaceChildren(stat('programs', programs.length, true), stat('available', count('Available')),
+      stat('full slots', count('Full Slots')), stat('closed', count('Closed')),
+      stat('slots awarded', programs.reduce((n, p) => n + p.approved, 0) + ' / ' + programs.reduce((n, p) => n + p.slots, 0)));
+    document.getElementById('body').replaceChildren(...programs.map(row));
+    filter();
+  } catch (err) { show(document.getElementById('msg'), err.message, 'error'); }
+}
+load();
+</script>
+{% endblock %}

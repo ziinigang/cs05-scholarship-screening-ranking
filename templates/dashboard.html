@@ -1,474 +1,313 @@
+{% extends "base_app.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Rankings and decisions{% endblock %}
+{% block crumbs %}Workspace / <b>Rankings &amp; decisions</b>{% endblock %}
 
-{% extends "base.html" %}
-{% block title %}Rankings{% endblock %}
 {% block content %}
-<h1>Scholarship Applications</h1>
-
-<div class="card">
-  <div class="stats" id="stats" aria-live="polite"></div>
+{% set user = session.get('user') %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">{{ 'Coordinator' if user.role == 'coordinator' else 'Committee' }} workspace</span>
+    <h1>Rankings &amp; decisions</h1>
+    <p>Each scholarship is ranked on its own. Approvals stop when its slots are full.</p>
+  </div>
+  <div class="form-actions" style="margin:0">
+    <a class="btn btn-outline" id="export" href="/api/rankings/export">{{ icon('download') }} Export CSV</a>
+    {% if user.role == 'coordinator' %}<a class="btn" href="/pipeline">{{ icon('flow') }} Run pipeline</a>{% endif %}
+  </div>
 </div>
 
 <div class="card">
-  <div class="toolbar">
-    <h2>All applications</h2>
-
-    <input
-      id="q"
-      type="search"
-      placeholder="Search by name or student number"
-      aria-label="Search applicants"
-    >
-
-    <select id="status-filter" aria-label="Filter by application status">
-      <option value="all">All statuses</option>
-      <option value="eligible">Eligible</option>
-      <option value="ineligible">Not eligible</option>
-      <option value="pending">Pending</option>
-    </select>
-
-    <select id="decision-filter" aria-label="Filter by committee decision">
-      <option value="all">All decisions</option>
-      <option value="approve">Approved</option>
-      <option value="reject">Rejected</option>
-      <option value="hold">On Hold</option>
-      <option value="none">No decision yet</option>
-    </select>
+  <div class="field-row" style="align-items:end">
+    <div>
+      <label for="program" style="margin-top:0">Scholarship</label>
+      <select id="program" aria-describedby="program-status"></select>
+    </div>
+    <div id="program-meter"></div>
   </div>
+  <p class="hint" id="program-status"></p>
+</div>
 
-  <p id="notifybox" class="hint" hidden>
-    Use the Notify button to send an in-system notification to an applicant
-    who has a registered account.
-  </p>
+<div class="grid grid-2" style="margin-bottom:1.25rem">
+  <div class="stats" id="stats" aria-live="polite"></div>
+  <div class="card" style="margin:0">
+    <div class="row-between"><h3 style="margin:0">Score distribution</h3><span class="hint" style="margin:0">eligible applicants</span></div>
+    <div class="bars" id="bars" role="img" aria-label="Score distribution"></div>
+  </div>
+</div>
 
+<div class="card">
+  <div class="card-head"><h2>Applicants</h2><span class="hint" id="shown" style="margin:0"></span></div>
+  <div class="filters">
+      <div class="input-icon">{{ icon('search') }}<input id="q" type="search" placeholder="Name or student number" aria-label="Search applicants"></div>
+      <select id="status-filter" aria-label="Filter by screening result" style="width:auto">
+        <option value="all">All results</option><option value="eligible">Eligible</option>
+        <option value="ineligible">Not eligible</option><option value="pending">Pending</option>
+      </select>
+      <select id="decision-filter" aria-label="Filter by tracking status" style="width:auto">
+        <option value="all">All statuses</option><option>Pending</option><option>Under Review</option>
+        <option>Approved</option><option>Rejected</option><option>Waitlisted</option>
+      </select>
+  </div>
+  {% if user.role == 'coordinator' %}
+  <p class="hint" style="margin:-.4rem 0 .8rem">Notify sends an in-system notice (and an email copy when an email key is set) to applicants with an account.</p>
+  {% endif %}
   <div id="msg" role="alert"></div>
-
   <div class="table-wrap">
     <table>
       <thead>
         <tr>
-          <th>Rank</th>
-          <th>Name</th>
-          <th>GWA</th>
-          <th>Income</th>
-          <th>Status</th>
-          <th>Score</th>
-          <th>Score breakdown</th>
-          <th>Decision</th>
-          <th></th>
+          <th scope="col">Rank</th><th scope="col">Applicant</th><th scope="col">GWA / income</th>
+          <th scope="col">Score</th><th scope="col">Documents</th>
+          <th scope="col">Status</th><th scope="col">{{ 'Decision' if user.role == 'committee' else 'Action' }}</th>
         </tr>
       </thead>
-      <tbody id="body">
-        <tr><td colspan="9">Loading applications...</td></tr>
-      </tbody>
+      <tbody id="body"><tr><td colspan="7"><div class="skeleton"></div></td></tr></tbody>
     </table>
   </div>
 </div>
+
+<dialog id="docs-dialog" aria-labelledby="docs-title">
+  <div class="dialog-head">
+    <h2 id="docs-title">Documents</h2>
+    <button type="button" class="icon-btn" aria-label="Close" onclick="this.closest('dialog').close()">{{ icon('x') }}</button>
+  </div>
+  <div class="dialog-body">
+    <div id="docs-body"></div>
+  </div>
+</dialog>
 {% endblock %}
 
 {% block script %}
 <script>
+const role = {{ session.get('user', {}).get('role')|tojson }};
 const msg = document.getElementById('msg');
 const body = document.getElementById('body');
-
-let user = null;
+let programs = [];
+let program = null;
 let rows = [];
 
-const peso = v => '\u20B1' + Number(v || 0).toLocaleString();
-
-const num2 = v =>
-  Number.isFinite(Number(v)) ? Number(v).toFixed(2) : '-';
-
-function stat(label, value) {
-  const d = el('div', undefined, 'stat');
+function stat(label, value, hl) {
+  const d = el('div', undefined, 'stat' + (hl ? ' hl' : ''));
   d.append(el('b', value), el('span', label));
   return d;
 }
 
 function messageRow(text) {
   const tr = document.createElement('tr');
-  const td = el('td', text);
-  td.colSpan = 9;
-  tr.append(td);
+  const td = el('td', text); td.colSpan = 7; tr.append(td);
   return tr;
 }
 
-function statusLabel(status) {
-  const labels = {
-    eligible: 'Eligible',
-    ineligible: 'Not eligible',
-    pending: 'Pending'
-  };
-
-  return labels[status] || status || 'Unknown';
+function renderBars(apps) {
+  const scores = apps.filter(a => a.status === 'eligible').map(a => Number(a.score));
+  const bands = [[0, 60], [60, 70], [70, 80], [80, 90], [90, 101]];
+  const counts = bands.map(([lo, hi]) => scores.filter(s => s >= lo && s < hi).length);
+  const max = Math.max(1, ...counts);
+  const box = document.getElementById('bars');
+  box.replaceChildren(...bands.map(([lo, hi], i) => {
+    const col = el('div', undefined, 'bar-col');
+    const bar = el('span', undefined, 'b'); bar.style.height = Math.max(3, counts[i] / max * 96) + 'px';
+    col.append(el('b', counts[i]), bar, el('span', lo + (hi > 100 ? '+' : '–' + (hi - 1))));
+    return col;
+  }));
+  box.setAttribute('aria-label', 'Score distribution: ' + bands.map(([lo], i) => counts[i] + ' from ' + lo).join(', '));
 }
 
-function decisionLabel(decision) {
-  const labels = {
-    approve: 'Approved',
-    reject: 'Rejected',
-    hold: 'On Hold'
-  };
-
-  return labels[decision] || 'No decision yet';
+async function openDocs(app) {
+  const dialog = document.getElementById('docs-dialog');
+  const box = document.getElementById('docs-body');
+  document.getElementById('docs-title').textContent = 'Documents · ' + app.name;
+  box.replaceChildren(el('div', undefined, 'skeleton'));
+  dialog.showModal();
+  try {
+    const d = await api('/api/applications/' + app.id + '/documents');
+    const grid = el('div', undefined, 'doc-grid');
+    d.documents.forEach(doc => {
+      const item = el('div', undefined, 'doc-item');
+      const a = el('a'); a.href = doc.url; a.target = '_blank'; a.rel = 'noopener';
+      const img = el('img'); img.src = doc.url; img.alt = doc.label + ' of ' + app.name; img.loading = 'lazy';
+      a.append(img);
+      const cap = el('div'); cap.append(el('b', doc.label), el('span', doc.size + ' · ' + formatDate(doc.uploaded_at), 'muted'));
+      item.append(a, cap);
+      grid.append(item);
+    });
+    box.replaceChildren();
+    if (d.missing.length) {
+      const r = el('div', undefined, 'reason bad'); r.append(svgIcon('alert'), el('span', 'Missing: ' + d.missing.join(', ').replaceAll('_', ' ')));
+      box.append(r);
+    }
+    if (!d.documents.length) {
+      box.append(emptyState(app.user_id ? 'No documents uploaded yet' : 'Paper submission',
+        app.user_id ? 'The applicant has not uploaded any images.' : 'This application was imported from a CSV; documents were checked on paper.', 'file'));
+    } else {
+      box.append(grid);
+    }
+  } catch (err) {
+    box.replaceChildren(el('div', err.message, 'msg error'));
+  }
 }
 
-function breakdownCell(x) {
-  const cell = document.createElement('td');
-  const breakdown = x.score_breakdown;
-
-  if (!breakdown) {
-    cell.textContent = x.status === 'pending'
-      ? 'Available after screening'
-      : 'Not available';
-
-    return cell;
+function decisionControl(x) {
+  if (role !== 'committee') {
+    const b = el('button', 'Notify', 'btn-outline btn-sm');
+    b.type = 'button';
+    b.disabled = !x.user_id || !x.decision;
+    b.title = !x.user_id ? 'No registered account' : (!x.decision ? 'Save a committee decision first' : 'Send an in-system notification');
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      try {
+        const r = await api('/api/applications/' + x.id + '/notify', { method: 'POST' });
+        const email = r.email ? ' Email: ' + r.email.mode + '.' : '';
+        toast(r.already_notified ? 'Already notified of this decision.' : 'Notification sent to ' + x.name + '.' + email);
+      } catch (e) { toast(e.message, 'error'); }
+      b.disabled = false;
+    });
+    return b;
   }
 
-  const details = document.createElement('details');
-  const summary = el('summary', 'View points');
-  const list = document.createElement('ul');
-
-  const criteria = [
-    ['GWA', 'gwa'],
-    ['Family income', 'income'],
-    ['Residency', 'residency'],
-    ['Essay', 'essay']
-  ];
-
-  criteria.forEach(([label, key]) => {
-    const item = breakdown[key];
-
-    if (!item) return;
-
-    const li = document.createElement('li');
-
-    li.textContent =
-      label + ': ' +
-      num2(item.points) + ' / ' +
-      num2(item.out_of) + ' points';
-
-    list.append(li);
+  const wrap = el('div', undefined, 'decision-cell');
+  const sel = document.createElement('select');
+  sel.setAttribute('aria-label', 'Decision for ' + x.name);
+  const full = program && program.approved >= program.slots;
+  [['hold', 'On hold'], ['approve', 'Approve'], ['waitlist', 'Waitlist'], ['reject', 'Reject']].forEach(([v, l]) => {
+    const o = el('option', l); o.value = v;
+    if (x.status === 'pending' && v !== 'hold') o.disabled = true;
+    if (x.status === 'ineligible' && (v === 'approve' || v === 'waitlist')) o.disabled = true;
+    if (v === 'approve' && full && x.decision !== 'approve') { o.disabled = true; o.textContent = 'Approve (slots full)'; }
+    sel.append(o);
   });
-
-  details.append(summary, list);
-  cell.append(details);
-
-  return cell;
+  sel.value = x.decision || 'hold';
+  const b = el('button', 'Save', 'btn-sm'); b.type = 'button';
+  b.addEventListener('click', async () => {
+    b.disabled = true;
+    try {
+      const r = await api('/api/evaluations', { method: 'POST', body: { application_id: x.id, decision: sel.value } });
+      toast('Saved: ' + x.name + ' is now ' + r.tracking_status + '.');
+      await loadProgram();
+    } catch (e) { show(msg, e.message, 'error'); b.disabled = false; }
+  });
+  wrap.append(sel, b);
+  return wrap;
 }
 
 function buildRow(x) {
-  const isEligible = x.status === 'eligible';
-
-  const scoreCell = el(
-    'td',
-    isEligible ? num2(x.score) : '-'
-  );
-
-  if (isEligible) {
-    const pct = Math.min(100, Math.max(0, Number(x.score) || 0));
-    const bar = el('div', undefined, 'bar');
-    const fill = document.createElement('span');
-
-    fill.style.width = pct + '%';
-    bar.append(fill);
-    scoreCell.append(bar);
-  }
-
-  const sel = document.createElement('select');
-  sel.setAttribute('aria-label', 'Decision for ' + x.name);
-
-  const decisions = [
-    ['hold', 'On Hold'],
-    ['approve', 'Approve'],
-    ['reject', 'Reject']
-  ];
-
-  decisions.forEach(([value, label]) => {
-    const option = el('option', label);
-    option.value = value;
-
-    if (x.status === 'pending' && value !== 'hold') {
-      option.disabled = true;
-    }
-
-    if (x.status === 'ineligible' && value === 'approve') {
-      option.disabled = true;
-    }
-
-    sel.append(option);
-  });
-
-  if (x.status === 'pending') {
-    sel.value = 'hold';
-  } else if (x.decision) {
-    const allowedDecision = decisions.find(
-      ([value]) => value === x.decision
-    );
-
-    if (allowedDecision) {
-      sel.value = x.decision;
-    } else {
-      const oldOption = el('option', decisionLabel(x.decision));
-      oldOption.value = x.decision;
-      oldOption.disabled = true;
-      sel.append(oldOption);
-      sel.value = x.decision;
-    }
-  } else {
-    sel.value = 'hold';
-  }
-
-  const actions = el('td');
-
-  if (user.role === 'committee') {
-    const b = el('button', 'Save');
-
-    b.addEventListener('click', async () => {
-      if (x.status === 'pending' && sel.value !== 'hold') {
-        show(
-          msg,
-          'Pending applications can only be placed on hold.',
-          'error'
-        );
-        return;
-      }
-
-      if (x.status === 'ineligible' && sel.value === 'approve') {
-        show(
-          msg,
-          'Ineligible applications cannot be approved.',
-          'error'
-        );
-        return;
-      }
-
-      b.disabled = true;
-
-      try {
-        await api('/api/evaluations', {
-          method: 'POST',
-          body: {
-            application_id: x.id,
-            decision: sel.value
-          }
-        });
-
-        show(msg, 'Decision saved for ' + x.name + '.', 'ok');
-
-        await load();
-
-      } catch (e) {
-        show(msg, e.message, 'error');
-      }
-
-      b.disabled = false;
-    });
-
-    actions.append(b);
-
-  } else if (user.role === 'coordinator') {
-    const b = el('button', 'Notify', 'secondary');
-
-    b.addEventListener('click', async () => {
-      b.disabled = true;
-
-      try {
-        const r = await api(
-          '/api/applications/' + x.id + '/notify',
-          {
-            method: 'POST'
-          }
-        );
-
-        show(
-          msg,
-          r.message || (
-            r.already_notified
-              ? 'This applicant has already been notified.'
-              : 'In-system notification created for ' + x.name + '.'
-          ),
-          'ok'
-        );
-
-      } catch (e) {
-        show(msg, e.message, 'error');
-      }
-
-      b.disabled = false;
-    });
-
-    actions.append(b);
-  }
-
-  const decisionCell = el('td');
-
-  decisionCell.append(
-    user.role === 'committee'
-      ? sel
-      : el(
-          'span',
-          x.status === 'pending'
-            ? 'On Hold'
-            : decisionLabel(x.decision)
-        )
-  );
-
   const tr = document.createElement('tr');
-
-  tr.dataset.s = (
-    x.name + ' ' +
-    (x.student_no || '')
-  ).toLowerCase();
-
+  tr.dataset.s = (x.name + ' ' + x.student_no).toLowerCase();
   tr.dataset.status = x.status;
+  tr.dataset.tracking = x.tracking_status;
 
-  const decision = String(
-    x.status === 'pending' ? 'hold' : (x.decision ?? '')
-  ).trim().toLowerCase();
+  const rank = el('td');
+  if (x.rank) {
+    rank.className = 'nowrap';
+    rank.append(el('span', '#' + x.rank, 'rank-pill' + (x.slot_zone === 'Within slots' ? ' top' : '')));
+    if (x.slot_zone) { rank.append(el('div', x.slot_zone === 'Within slots' ? 'in slots' : 'waitlist', 'hint')); }
+  } else rank.textContent = '—';
 
-  tr.dataset.decision = decision || 'none';
+  const who = el('td');
+  who.className = 'nowrap';
+  who.append(el('b', x.name), el('div', x.student_no + (x.user_id ? ' · online' : ' · CSV'), 'hint'));
 
-  tr.append(
-    el('td', x.rank ? '#' + x.rank : '-'),
-    el('td', x.name),
-    el('td', num2(x.gwa)),
-    el('td', peso(x.income)),
-    el('td', statusLabel(x.status)),
-    scoreCell,
-    breakdownCell(x),
-    decisionCell,
-    actions
-  );
+  const score = el('td');
+  if (x.status === 'eligible') {
+    score.append(el('b', num2(x.score)));
+    const m = el('div', undefined, 'meter'); const f = el('span');
+    f.style.width = Math.min(100, Number(x.score) || 0) + '%'; m.append(f); m.style.minWidth = '80px';
+    score.append(m);
+    if (x.score_breakdown) {
+      const d = el('details'); d.className = 'small'; d.append(el('summary', 'Breakdown'));
+      const ul = el('ul', undefined, 'small'); ul.style.paddingLeft = '1rem'; ul.style.margin = '.3rem 0 0';
+      Object.entries(x.score_breakdown).forEach(([k, v]) => ul.append(el('li', k + ': ' + num2(v.points) + ' / ' + num2(v.out_of))));
+      d.append(ul); score.append(d);
+    }
+  } else score.textContent = '—';
 
+  const docs = el('td');
+  const n = x.documents_uploaded.length;
+  const b = el('button', undefined, 'btn-ghost btn-sm'); b.type = 'button';
+  b.append(svgIcon('eye'), el('span', x.user_id ? n + ' file' + (n === 1 ? '' : 's') : 'Paper'));
+  if (x.documents_missing.length) b.append(el('span', '!', 'badge bad plain'));
+  b.addEventListener('click', () => openDocs(x));
+  docs.append(b);
+
+  const status = el('td', undefined, 'reason-cell');
+  status.append(trackingBadge(x.tracking_status),
+                el('div', (SCREENING_LABELS[x.status] || x.status) + (x.reason ? ': ' + x.reason : ''), 'hint'));
+  const action = el('td'); action.append(decisionControl(x));
+
+  const money = el('td', undefined, 'nowrap');
+  money.append(el('b', num2(x.gwa)), el('div', peso(x.income), 'hint'));
+  tr.append(rank, who, money, score, docs, status, action);
   return tr;
 }
 
 function filterRows() {
   const q = document.getElementById('q').value.trim().toLowerCase();
-  const selectedStatus = document.getElementById('status-filter').value;
-  const selectedDecision = document.getElementById('decision-filter').value;
-
-  rows.forEach(tr => {
-    const matchesSearch = tr.dataset.s.includes(q);
-
-    const matchesStatus =
-      selectedStatus === 'all' ||
-      tr.dataset.status === selectedStatus;
-
-    const matchesDecision =
-      selectedDecision === 'all' ||
-      tr.dataset.decision === selectedDecision;
-
-    const shouldShow =
-      matchesSearch &&
-      matchesStatus &&
-      matchesDecision;
-
-    tr.hidden = !shouldShow;
-    tr.style.display = shouldShow ? '' : 'none';
+  const st = document.getElementById('status-filter').value;
+  const tr = document.getElementById('decision-filter').value;
+  let shown = 0;
+  rows.forEach(r => {
+    const ok = r.dataset.s.includes(q) && (st === 'all' || r.dataset.status === st) && (tr === 'all' || r.dataset.tracking === tr);
+    r.hidden = !ok; if (ok) shown++;
   });
+  document.getElementById('shown').textContent = shown + ' of ' + rows.length + ' shown';
+  const old = document.getElementById('no-match'); if (old) old.remove();
+  if (rows.length && !shown) { const m = messageRow('No applicants match these filters.'); m.id = 'no-match'; body.append(m); }
 }
+['q', 'status-filter', 'decision-filter'].forEach(id => document.getElementById(id).addEventListener('input', filterRows));
 
-document.getElementById('q').addEventListener('input', filterRows);
-
-document.getElementById('status-filter').addEventListener(
-  'change',
-  filterRows
-);
-
-document.getElementById('decision-filter').addEventListener(
-  'change',
-  filterRows
-);
-
-async function load() {
-  user = await api('/api/auth/me');
-
-  if (!user) {
-    return location.href = '/login';
-  }
-
-  if (user.role === 'applicant') {
-    return goHome(user);
-  }
-
-  document.getElementById('notifybox').hidden =
-    user.role !== 'coordinator';
-
+async function loadProgram() {
+  const id = document.getElementById('program').value;
+  history.replaceState(null, '', '/dashboard?scholarship=' + id);
+  document.getElementById('export').href = '/api/rankings/export?scholarship_id=' + id;
   try {
-    const [r, a] = await Promise.all([
-      api('/api/rankings'),
-      api('/api/applications')
-    ]);
+    const [r, a] = await Promise.all([api('/api/rankings?scholarship_id=' + id), api('/api/applications?scholarship_id=' + id)]);
+    program = r.scholarship;
+    document.getElementById('program-meter').replaceChildren(slotMeter(program.approved, program.slots));
+    const ps = document.getElementById('program-status');
+    ps.replaceChildren(scholarshipBadge(program.status),
+      document.createTextNode('  GWA ' + num2(program.max_gwa) + ' or better · income up to ' + peso(program.income_ceiling) +
+        ' · deadline ' + (program.deadline ? formatDate(program.deadline) : 'none')));
 
-    const count = s =>
-      a.applications.filter(x => x.status === s).length;
+    const breakdown = new Map(r.rankings.map(x => [x.id, x.score_breakdown]));
+    const apps = a.applications.map(x => ({ ...x, score_breakdown: breakdown.get(x.id) || null }));
+    const order = { eligible: 1, pending: 2, ineligible: 3 };
+    apps.sort((x, y) => (order[x.status] - order[y.status]) || ((x.rank || 1e9) - (y.rank || 1e9)) || (x.id - y.id));
 
+    const count = s => apps.filter(x => x.tracking_status === s).length;
     document.getElementById('stats').replaceChildren(
-      stat('Eligible', count('eligible')),
-      stat('Not eligible', count('ineligible')),
-      stat('Pending', count('pending')),
-      stat('Total applications', a.applications.length)
-    );
-
-    const rankedById = new Map(
-      r.rankings.map(x => [String(x.id), x])
-    );
-
-    const allApplications = a.applications.map(x => {
-      const ranked = rankedById.get(String(x.id));
-
-      return {
-        ...x,
-        rank: ranked ? ranked.rank : null,
-        score: ranked ? ranked.score : null,
-        score_breakdown: ranked ? ranked.score_breakdown : null
-      };
-    });
-
-    allApplications.sort((x, y) => {
-      const order = {
-        eligible: 1,
-        ineligible: 2,
-        pending: 3
-      };
-
-      const statusDifference =
-        (order[x.status] || 4) - (order[y.status] || 4);
-
-      if (statusDifference !== 0) return statusDifference;
-
-      if (x.status === 'eligible') {
-        return (x.rank || 999999) - (y.rank || 999999);
-      }
-
-      return Number(x.id) - Number(y.id);
-    });
+      stat('eligible & ranked', apps.filter(x => x.status === 'eligible').length, true),
+      stat('approved', count('Approved')), stat('waitlisted', count('Waitlisted')),
+      stat('under review', count('Under Review')), stat('pending', count('Pending')), stat('rejected', count('Rejected')));
+    renderBars(apps);
 
     body.replaceChildren();
-    rows = [];
-
-    if (!allApplications.length) {
-      body.append(messageRow('No applications found.'));
-      return;
-    }
-
-    allApplications.forEach(x => {
-      const tr = buildRow(x);
-      rows.push(tr);
-      body.append(tr);
-    });
-
+    rows = apps.map(buildRow);
+    body.append(...rows);
+    if (!apps.length) body.append(messageRow('No applications for this scholarship yet.'));
     filterRows();
-
   } catch (e) {
     show(msg, e.message, 'error');
-    body.replaceChildren(
-      messageRow('Could not load the applications.')
-    );
+    body.replaceChildren(messageRow('Could not load the applications.'));
   }
 }
 
-load();
+async function init() {
+  try {
+    programs = (await api('/api/scholarships')).scholarships;
+    const sel = document.getElementById('program');
+    programs.forEach(p => {
+      const o = el('option', p.title + ' (' + p.applicants + ' applied · ' + p.status + ')');
+      o.value = p.id; sel.append(o);
+    });
+    const wanted = new URLSearchParams(location.search).get('scholarship');
+    const first = programs.find(p => String(p.id) === wanted) || programs.find(p => p.applicants > 0) || programs[0];
+    if (!first) { body.replaceChildren(messageRow('No scholarships yet.')); return; }
+    sel.value = first.id;
+    sel.addEventListener('change', loadProgram);
+    await loadProgram();
+  } catch (e) { show(msg, e.message, 'error'); }
+}
+init();
 </script>
 {% endblock %}

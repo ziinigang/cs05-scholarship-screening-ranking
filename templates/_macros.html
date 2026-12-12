@@ -1,0 +1,15 @@
+{% macro icon(name, cls='') -%}
+<svg class="icon {{ cls }}" aria-hidden="true"><use href="#i-{{ name }}"/></svg>
+{%- endmacro %}
+
+{% macro brand(href='/') -%}
+<a href="{{ href }}" class="brand" aria-label="Scholarship Management and Ranking, home">
+  <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+    <rect width="40" height="40" rx="11" fill="#1d6f35"/>
+    <path d="M20 9 7 15.5 20 22l13-6.5z" fill="#e8bd3f"/>
+    <path d="M12 19v6c4.5 3.5 11.5 3.5 16 0v-6l-8 4z" fill="#fff" opacity=".92"/>
+    <path d="M31 16v8" stroke="#e8bd3f" stroke-width="2" stroke-linecap="round"/>
+  </svg>
+  <span class="brand-text">Scholarship Management<small>&amp; Ranking System</small></span>
+</a>
+{%- endmacro %}

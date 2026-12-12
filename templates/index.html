@@ -1,184 +1,355 @@
-
-{% extends "base.html" %}
-
-{% block title %}Home | Scholarship Application Screening and Ranking{% endblock %}
+{% extends "base_public.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Scholarships made simple{% endblock %}
 
 {% block content %}
+{% set user = session.get('user') %}
 
-<div class="card">
-  <h1>Scholarship Application Screening and Ranking</h1>
+<!-- ===== Hero ===== -->
+<section class="hero">
+  <div class="hero-inner">
+    <div>
+      <span class="eyebrow">Scholarship management &amp; ranking</span>
+      <h1>Every scholarship, from call to award, <span class="accent">in one place.</span></h1>
+      <p class="lede">Publish programs, collect applications with document evidence, rank applicants
+        automatically against each program's rules, and watch every slot fill up, all in one system.</p>
+      <div class="hero-ctas">
+        <a class="btn btn-gold" href="/scholarships">Browse scholarships {{ icon('arrow') }}</a>
+        {% if user %}
+          <a class="btn btn-on-dark" href="{{ '/applicant-dashboard' if user.role == 'applicant' else '/dashboard' }}">Go to my dashboard</a>
+        {% else %}
+          <a class="btn btn-on-dark" href="/register">Create an applicant account</a>
+        {% endif %}
+      </div>
+      <div class="hero-note">
+        <span>{{ icon('check') }} Same rules for every applicant</span>
+        <span>{{ icon('check') }} Transparent score breakdown</span>
+        <span>{{ icon('check') }} Live status tracking</span>
+      </div>
+    </div>
 
-  <p>
-    Welcome to the Scholarship Application Screening and Ranking System.
-    This system helps evaluate scholarship applications by checking
-    eligibility, calculating weighted scores, and ranking eligible applicants.
-    It also helps the committee review applications and record decisions fairly.
-  </p>
-
-  <div class="home-actions">
-    {% set user = session.get('user') %}
-
-    {% if user %}
-      {% if user.get('role') == 'applicant' %}
-        <a href="/applicant-dashboard" class="btn">
-          Go to Applicant Dashboard
-        </a>
-      {% else %}
-        <a href="/dashboard" class="btn">
-          Go to Dashboard
-        </a>
-      {% endif %}
-    {% else %}
-      <a href="/login" class="btn">Log In</a>
-      <a href="/register" class="btn btn-secondary">Register</a>
-    {% endif %}
+    <div class="mock-wrap" aria-label="Live slot monitor">
+      <div class="mock">
+        <div class="mock-bar"><i></i><i></i><i></i><strong>Live slot monitor</strong></div>
+        <div class="mock-body" id="hero-programs">
+          <div class="skeleton" style="height:64px"></div>
+          <div class="skeleton" style="height:64px"></div>
+          <div class="skeleton" style="height:64px"></div>
+        </div>
+      </div>
+      <div class="mock-float one"><span class="dot">{{ icon('users') }}</span><div><b id="hero-apps">–</b>applications screened</div></div>
+      <div class="mock-float two"><span class="dot">{{ icon('trophy') }}</span><div><b id="hero-slots">–</b>slots awarded</div></div>
+    </div>
   </div>
-</div>
+</section>
 
-<div class="card">
-  <h2>Scholarship Eligibility Rules</h2>
+<!-- ===== Sponsors ===== -->
+<section class="trust" aria-label="Scholarship sponsors">
+  <p>Programs funded by partner sponsors</p>
+  <div class="marquee" id="sponsors" aria-hidden="true"></div>
+</section>
 
-  <p>
-    Applicants must meet the following requirements to qualify for screening:
-  </p>
+<!-- ===== Stages ===== -->
+<section class="section" id="how-it-works">
+  <div class="section-inner">
+    <div class="section-head center">
+      <span class="eyebrow">How it works</span>
+      <h2>Run every stage of a scholarship on one connected system</h2>
+      <p>From the first call for applicants to the final award notice, each step feeds the next, so nothing is retyped or lost.</p>
+    </div>
 
-  <ul>
-    <li><strong>General Weighted Average (GWA):</strong> 2.00 or better.</li>
-    <li><strong>Annual Family Income:</strong> Must not exceed &#8369;250,000.</li>
-    <li>
-      <strong>Required Information:</strong> Student number, full name,
-      GWA, family income, province, and municipality must be provided.
-    </li>
-  </ul>
+    <div class="stage-tabs" role="tablist" aria-label="Scholarship stages">
+      <button role="tab" id="tab-1" aria-controls="stage-1" aria-selected="true"><span class="num">01</span> Publish</button>
+      <button role="tab" id="tab-2" aria-controls="stage-2" aria-selected="false" tabindex="-1"><span class="num">02</span> Apply</button>
+      <button role="tab" id="tab-3" aria-controls="stage-3" aria-selected="false" tabindex="-1"><span class="num">03</span> Verify</button>
+      <button role="tab" id="tab-4" aria-controls="stage-4" aria-selected="false" tabindex="-1"><span class="num">04</span> Rank</button>
+      <button role="tab" id="tab-5" aria-controls="stage-5" aria-selected="false" tabindex="-1"><span class="num">05</span> Award</button>
+    </div>
 
-  <p>
-    Applicants who do not meet the GWA or family income requirements
-    will be marked as ineligible. The system provides a reason for
-    the ineligibility.
-  </p>
-</div>
+    <div class="stage-panel" role="tabpanel" id="stage-1" aria-labelledby="tab-1">
+      <div>
+        <span class="tag">Coordinator</span>
+        <h3>Publish as many programs as you fund</h3>
+        <p class="muted">Each scholarship keeps its own slots, deadline, GWA limit, income ceiling and residency target.</p>
+        <ul class="ticks">
+          <li>Add, edit, close or reopen programs at any time</li>
+          <li>Statuses update by themselves: Available, Full Slots, Closed</li>
+          <li>Every change is written to the audit trail</li>
+        </ul>
+      </div>
+      <div class="stage-visual">
+        <div class="line">Merit Scholarship <span class="badge s-available">Available</span></div>
+        <div class="line">Leadership Grant <span class="badge s-full">Full Slots</span></div>
+        <div class="line">STEM Scholarship <span class="badge s-closed">Closed</span></div>
+      </div>
+    </div>
 
-<div class="card">
-  <h2>Scoring Criteria and Weights</h2>
+    <div class="stage-panel" role="tabpanel" id="stage-2" aria-labelledby="tab-2" hidden>
+      <div>
+        <span class="tag">Applicant</span>
+        <h3>Apply to several programs with one account</h3>
+        <p class="muted">Applicants register once, browse open programs and send an application to each one they qualify for.</p>
+        <ul class="ticks">
+          <li>Form checks every field before it is sent, and the server checks again</li>
+          <li>Province list comes from the official PSGC data</li>
+          <li>Edit or withdraw while the application is still pending</li>
+        </ul>
+      </div>
+      <div class="stage-visual">
+        <div class="line">{{ icon('file') }} Student number, name, GWA <span class="badge ok">Valid</span></div>
+        <div class="line">{{ icon('wallet') }} Annual family income <span class="badge ok">Valid</span></div>
+        <div class="line">{{ icon('pin') }} Province and municipality <span class="badge ok">Valid</span></div>
+      </div>
+    </div>
 
-  <p>
-    Eligible applications are evaluated using four scoring criteria.
-    Each criterion contributes a specific percentage to the applicant's
-    total score.
-  </p>
+    <div class="stage-panel" role="tabpanel" id="stage-3" aria-labelledby="tab-3" hidden>
+      <div>
+        <span class="tag">Documents</span>
+        <h3>Image evidence for every claim</h3>
+        <p class="muted">Applications are screened only after the required documents are uploaded.</p>
+        <ul class="ticks">
+          <li>GWA: Grade 12 report card or Form 137</li>
+          <li>Residency: Barangay certificate of residency</li>
+          <li>Family income: amount required, image optional</li>
+        </ul>
+      </div>
+      <div class="stage-visual">
+        <div class="line">Report card / Form 137 <span class="badge ok">Uploaded</span></div>
+        <div class="line">Barangay certificate <span class="badge ok">Uploaded</span></div>
+        <div class="line">Income proof <span class="badge plain">Optional</span></div>
+      </div>
+    </div>
 
-  <table>
-    <thead>
-      <tr>
-        <th>Scoring Criteria</th>
-        <th>Weight</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td>General Weighted Average (GWA)</td>
-        <td>50%</td>
-      </tr>
-      <tr>
-        <td>Family Income</td>
-        <td>30%</td>
-      </tr>
-      <tr>
-        <td>Residency</td>
-        <td>10%</td>
-      </tr>
-      <tr>
-        <td>Essay / Extracurricular Score</td>
-        <td>10%</td>
-      </tr>
-      <tr>
-        <th>Total</th>
-        <th>100%</th>
-      </tr>
-    </tbody>
-  </table>
+    <div class="stage-panel" role="tabpanel" id="stage-4" aria-labelledby="tab-4" hidden>
+      <div>
+        <span class="tag">Pipeline</span>
+        <h3>Automatic, explainable ranking</h3>
+        <p class="muted">A five-stage pipeline validates, cleans, scores and ranks every application inside its own program.</p>
+        <ul class="ticks">
+          <li>Weighted score: GWA 50%, income 30%, residency 10%, essay 10%</li>
+          <li>Ties go to the lower family income, then the earlier application</li>
+          <li>Bad rows are rejected with a reason you can read</li>
+        </ul>
+      </div>
+      <div class="stage-visual">
+        <div class="line"><span class="rank-pill top">#1</span> Score 88.40 <span class="badge plain gold">Within slots</span></div>
+        <div class="line"><span class="rank-pill">#2</span> Score 84.15 <span class="badge plain gold">Within slots</span></div>
+        <div class="line"><span class="rank-pill">#3</span> Score 79.02 <span class="badge plain">Waitlist zone</span></div>
+      </div>
+    </div>
 
-  <p class="hint">
-    The GWA uses a scale of 1.00 to 5.00, where 1.00 is the highest
-    and 5.00 is the lowest. Applicants from Pangasinan receive
-    10 residency points, while applicants from other provinces
-    receive zero residency points. Residency affects the total score
-    but is not an eligibility requirement. The essay or extracurricular
-    score is optional. If no score is provided, it is treated as zero.
-  </p>
-</div>
+    <div class="stage-panel" role="tabpanel" id="stage-5" aria-labelledby="tab-5" hidden>
+      <div>
+        <span class="tag">Committee</span>
+        <h3>Decide, notify and track</h3>
+        <p class="muted">The committee approves, rejects, holds or waitlists. Slots are enforced, so a full program cannot over-award.</p>
+        <ul class="ticks">
+          <li>Applicants follow Pending → Under Review → Approved, Rejected or Waitlisted</li>
+          <li>In-system notifications, with an optional email copy</li>
+          <li>Downloadable CSV report of each ranking</li>
+        </ul>
+      </div>
+      <div class="stage-visual">
+        <div class="line">Pending <span class="badge t-pending">Pending</span></div>
+        <div class="line">Screened <span class="badge t-under-review">Under Review</span></div>
+        <div class="line">Decided <span class="badge t-approved">Approved</span></div>
+      </div>
+    </div>
+  </div>
+</section>
 
-<div class="card">
-  <h2>Ranking Process</h2>
+<!-- ===== Live programs ===== -->
+<section class="section alt">
+  <div class="section-inner">
+    <div class="row-between" style="align-items:flex-end;margin-bottom:1.8rem">
+      <div class="section-head" style="margin:0">
+        <span class="eyebrow">Open now</span>
+        <h2>Scholarships accepting applications</h2>
+        <p>Live from the database: slots, deadlines and status update as the committee decides.</p>
+      </div>
+      <a class="btn btn-outline" href="/scholarships">See all scholarships {{ icon('arrow') }}</a>
+    </div>
+    <div class="grid grid-3" id="open-programs">
+      <div class="skeleton" style="height:240px"></div>
+      <div class="skeleton" style="height:240px"></div>
+      <div class="skeleton" style="height:240px"></div>
+    </div>
+    <div id="programs-msg" role="alert"></div>
+  </div>
+</section>
 
-  <p>
-    The system follows these steps when evaluating scholarship applications:
-  </p>
+<!-- ===== Why ===== -->
+<section class="section">
+  <div class="section-inner">
+    <div class="section-head">
+      <span class="eyebrow">Why this system</span>
+      <h2>Built for how scholarship screening actually works</h2>
+    </div>
+    <div class="grid grid-3">
+      <article class="why-card"><span class="num">01</span><h3>Many programs, one place</h3>
+        <p>Sponsors, slots and rules live side by side, and applicants see every program they can apply to.</p></article>
+      <article class="why-card"><span class="num">02</span><h3>Evidence, not just claims</h3>
+        <p>Report cards and barangay certificates are uploaded as images, and staff review them beside the ranking.</p></article>
+      <article class="why-card"><span class="num">03</span><h3>Fair, automatic ranking</h3>
+        <p>The same weighted rules run for everyone. Each applicant can see exactly how their score was built.</p></article>
+      <article class="why-card"><span class="num">04</span><h3>Slot monitoring</h3>
+        <p>Approvals stop when a program is full; the next best applicants are waitlisted instead.</p></article>
+      <article class="why-card"><span class="num">05</span><h3>Status you can follow</h3>
+        <p>Pending, Under Review, Approved, Rejected or Waitlisted, shown in a clear timeline for each application.</p></article>
+      <article class="why-card"><span class="num">06</span><h3>Every action recorded</h3>
+        <p>Decisions, notifications and program changes go to an audit trail the committee can check.</p></article>
+    </div>
+  </div>
+</section>
 
-  <ol>
-    <li>Applicants submit their required application information.</li>
-    <li>The system checks whether applicants meet the eligibility rules.</li>
-    <li>Eligible applications receive weighted scores based on the four criteria.</li>
-    <li>
-      Eligible applicants are ranked from the highest total score
-      to the lowest.
-    </li>
-    <li>
-      If applicants have the same total score, the system prioritizes
-      the applicant with the lower annual family income. If there is
-      still a tie, the earlier application submission is prioritized.
-    </li>
-    <li>The committee reviews applications and records its decision.</li>
-  </ol>
+<!-- ===== Requirements ===== -->
+<section class="section alt" id="requirements">
+  <div class="section-inner">
+    <div class="section-head">
+      <span class="eyebrow">Requirements</span>
+      <h2>What you need to apply</h2>
+      <p>Prepare clear photos or scans (PNG, JPEG or WEBP, up to 5 MB each) before you start.</p>
+    </div>
+    <div class="grid grid-3">
+      <div class="req-card"><span class="feature-icon">{{ icon('cap') }}</span><div><h3>GWA evidence</h3>
+        <p>Grade 12 report card or Form 137. Required. Most programs ask for a GWA of 2.00 or better.</p></div></div>
+      <div class="req-card"><span class="feature-icon">{{ icon('pin') }}</span><div><h3>Residency evidence</h3>
+        <p>Barangay certificate of residency. Required. Residents of the target province earn residency points.</p></div></div>
+      <div class="req-card"><span class="feature-icon">{{ icon('wallet') }}</span><div><h3>Family income</h3>
+        <p>Annual family income is required. An image of proof (ITR, certificate) is optional.</p></div></div>
+    </div>
 
-  <p>
-    The final scholarship decision is made by the committee.
-    A higher ranking does not automatically guarantee approval.
-  </p>
-</div>
+    <div class="grid grid-2" style="margin-top:2rem">
+      <div class="card" style="margin:0">
+        <h3>How the score is built</h3>
+        <p class="muted small">Each criterion is scored from 0 to 100, then weighted.</p>
+        <div class="weights">
+          <div class="weight"><span>GWA</span><div class="meter"><span style="width:100%"></span></div><b>50%</b></div>
+          <div class="weight"><span>Family income</span><div class="meter"><span style="width:60%"></span></div><b>30%</b></div>
+          <div class="weight"><span>Residency</span><div class="meter"><span style="width:20%"></span></div><b>10%</b></div>
+          <div class="weight"><span>Essay / activities</span><div class="meter"><span style="width:20%"></span></div><b>10%</b></div>
+        </div>
+      </div>
+      <div class="card" style="margin:0">
+        <h3>Eligibility and ties</h3>
+        <ul class="ticks">
+          <li>GWA must meet the program's limit (1.00 is best, 5.00 is failing)</li>
+          <li>Annual family income must not exceed the program's ceiling</li>
+          <li>Both required documents must be uploaded before screening</li>
+          <li>Equal scores: lower family income first, then the earlier application</li>
+        </ul>
+        <p class="hint">A high rank does not guarantee approval. The committee makes the final decision.</p>
+      </div>
+    </div>
+  </div>
+</section>
 
-<div class="card">
-  <h2>How to Apply</h2>
+<!-- ===== Stats ===== -->
+<section class="section">
+  <div class="section-inner">
+    <div class="stats-band" aria-live="polite">
+      <div><b id="st-programs">–</b><span>scholarship programs</span></div>
+      <div><b id="st-available">–</b><span>accepting applications</span></div>
+      <div><b id="st-slots">–</b><span>total slots offered</span></div>
+      <div><b id="st-apps">–</b><span>applications screened</span></div>
+    </div>
+  </div>
+</section>
 
-  <p>
-    Interested applicants can follow these steps to submit their
-    scholarship application:
-  </p>
+<!-- ===== FAQ ===== -->
+<section class="section alt" id="faq">
+  <div class="section-inner">
+    <div class="section-head center">
+      <span class="eyebrow">Questions</span>
+      <h2>Frequently asked</h2>
+    </div>
+    <div class="faq">
+      <details><summary>Can I apply to more than one scholarship?</summary>
+        <p>Yes. One account can apply to every program that is Available. Each application is screened and ranked inside its own program.</p></details>
+      <details><summary>Why is my application still Pending?</summary>
+        <p>It is waiting for the next screening run, or a required document (report card / Form 137, or barangay certificate) or the essay score is still missing. Your dashboard shows the exact reason.</p></details>
+      <details><summary>What does Waitlisted mean?</summary>
+        <p>You are eligible and ranked, but the program's slots are filled. If an approved applicant withdraws, the committee can move you up.</p></details>
+      <details><summary>Can I change my application after sending it?</summary>
+        <p>Yes, while it is Pending. Once screening starts, the details and documents are locked so every applicant is judged on the same data.</p></details>
+      <details><summary>Who sees my documents?</summary>
+        <p>Only you and the scholarship committee and coordinators. Files are served through the API after a role check, never from a public folder.</p></details>
+    </div>
+  </div>
+</section>
 
-  <ol>
-    <li>
-      <strong>Create an Account:</strong>
-      Register using your full name, email address, and password.
-    </li>
-    <li>
-      <strong>Log In:</strong>
-      Sign in using your registered email address and password.
-    </li>
-    <li>
-      <strong>Open the Application Form:</strong>
-      After logging in, select <strong>My Application</strong>
-      from the navigation menu.
-    </li>
-    <li>
-      <strong>Complete the Application:</strong>
-      Provide your student information, GWA, family income,
-      and residency details.
-    </li>
-    <li>
-      <strong>Review and Submit:</strong>
-      Check that all information is correct before submitting.
-    </li>
-    <li>
-      <strong>Track Your Application:</strong>
-      Visit your Applicant Dashboard to check your eligibility,
-      score breakdown, ranking, and committee decision.
-    </li>
-  </ol>
+<!-- ===== CTA ===== -->
+<section class="section">
+  <div class="section-inner">
+    <div class="cta-band">
+      <div>
+        <h2>Ready to apply for this school year?</h2>
+        <p>Create an account, upload your documents, and follow your application from Pending to a decision.</p>
+      </div>
+      <div class="hero-ctas">
+        <a class="btn btn-gold" href="{{ '/scholarships' if user else '/register' }}">{{ 'Find a scholarship' if user else 'Create an account' }} {{ icon('arrow') }}</a>
+        <a class="btn btn-on-dark" href="/scholarships">View programs</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
 
-  <p>
-    Please provide accurate and complete information.
-    Submitting an application does not guarantee scholarship approval.
-  </p>
-</div>
+{% block script %}
+<script>
+// Stage tabs (keyboard: left/right arrows)
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+function selectTab(tab) {
+  tabs.forEach(t => {
+    const on = t === tab;
+    t.setAttribute('aria-selected', on);
+    t.tabIndex = on ? 0 : -1;
+    document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+  });
+}
+tabs.forEach((tab, i) => {
+  tab.addEventListener('click', () => selectTab(tab));
+  tab.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    next.focus(); selectTab(next);
+  });
+});
 
+async function loadLanding() {
+  try {
+    const [stats, list] = await Promise.all([api('/api/stats'), api('/api/scholarships?status=Available')]);
+    document.getElementById('st-programs').textContent = stats.scholarships;
+    document.getElementById('st-available').textContent = stats.available;
+    document.getElementById('st-slots').textContent = stats.total_slots;
+    document.getElementById('st-apps').textContent = stats.applications;
+    document.getElementById('hero-apps').textContent = stats.applications;
+    document.getElementById('hero-slots').textContent = stats.approved;
+
+    const names = stats.sponsors.length ? stats.sponsors : ['Partner sponsors'];
+    const marquee = document.getElementById('sponsors');
+    [...names, ...names, ...names, ...names].forEach(n => marquee.append(el('span', n)));
+
+    const open = list.scholarships;
+    const hero = document.getElementById('hero-programs');
+    hero.replaceChildren();
+    [...open].sort((a, b) => b.applicants - a.applicants).slice(0, 3).forEach(p => {
+      const box = el('div', undefined, 'mock-program');
+      const row = el('div', undefined, 'row-between');
+      row.append(el('span', p.title), scholarshipBadge(p.status));
+      box.append(row, slotMeter(p.approved, p.slots));
+      hero.append(box);
+    });
+    if (!open.length) hero.append(emptyState('No open programs', 'Check back soon.', 'award'));
+
+    const grid = document.getElementById('open-programs');
+    grid.replaceChildren(...open.slice(0, 6).map(p => programCard(p)));
+    if (!open.length) grid.append(emptyState('No scholarships are open right now', 'New programs appear here as soon as they are published.', 'award'));
+  } catch (err) {
+    document.getElementById('open-programs').replaceChildren();
+    show(document.getElementById('programs-msg'), 'Could not load scholarships: ' + err.message, 'error');
+  }
+}
+loadLanding();
+</script>
 {% endblock %}

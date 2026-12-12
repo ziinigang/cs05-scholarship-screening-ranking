@@ -7,6 +7,7 @@ from pipeline.base import PipelineStage
 from pipeline.exceptions import (
     InvalidGWAError,
     InvalidIncomeError,
+    InvalidScholarshipError,
     InvalidScoreError,
     MissingFieldError,
     PipelineError,
@@ -55,8 +56,19 @@ def check_row(row):
         gwa=gwa,
         income=income,
         essay_score=essay,
+        scholarship_id=parse_scholarship_id(row.get("scholarship_id")),
     )
     return clean
+
+
+def parse_scholarship_id(raw):
+    """Blank means "not given" (the Clean stage fills the default); otherwise a positive int."""
+    if raw is None or str(raw).strip() == "":
+        return None
+    text = str(raw).strip()
+    if not text.isdigit() or int(text) < 1:
+        raise InvalidScholarshipError("Scholarship ID must be a positive whole number")
+    return int(text)
 
 
 class ValidateStage(PipelineStage):

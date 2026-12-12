@@ -1,37 +1,47 @@
-ï»¿
-{% extends "base.html" %}
-{% block title %}Login{% endblock %}
+{% extends "base_public.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Log in{% endblock %}
 
 {% block content %}
-<div class="card narrow">
+<div class="auth">
+  <section class="auth-side">
+    <span class="eyebrow">Welcome back</span>
+    <h2>Pick up where you left off.</h2>
+    <p>Applicants track their applications and documents. Committee members rank and decide. Coordinators manage programs and run the pipeline.</p>
+    <ul class="ticks">
+      <li>One account for every scholarship you apply to</li>
+      <li>See your score breakdown and status timeline</li>
+      <li>Get notified when the committee decides</li>
+    </ul>
+  </section>
 
+  <section class="auth-main">
+    <div class="auth-card">
+      <h1>Log in</h1>
+      <p class="muted">No account yet? <a href="/register" id="to-register">Register as an applicant</a>.</p>
 
-  <h1>Login</h1>
+      <form id="f" novalidate>
+        <label class="req" for="email">Email</label>
+        <input id="email" type="email" autocomplete="username" required aria-describedby="msg">
 
-  <form id="f" novalidate>
-    <label for="email">Email</label>
-    <input
-      id="email"
-      type="email"
-      autocomplete="username"
-      autofocus
-    >
+        <label class="req" for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required>
 
-    <label for="password">Password</label>
-    <input
-      id="password"
-      type="password"
-      autocomplete="current-password"
-    >
+        <div id="msg" role="alert"></div>
+        <button id="go" type="submit" class="btn-block">Log in {{ icon('arrow') }}</button>
+      </form>
 
-    <div id="msg" role="alert"></div>
-
-    <button id="go" type="submit">Login</button>
-  </form>
-
-  <p class="hint">
-    No account? <a href="/register">Register as an applicant</a>.
-  </p>
+      <details class="demo-accounts">
+        <summary class="muted">Sample accounts for testing (password <code>Test@1234</code>)</summary>
+        <div class="chip-group" style="margin-top:.6rem">
+          <button type="button" data-email="applicant02@scholar.test">Applicant with applications</button>
+          <button type="button" data-email="applicant01@scholar.test">Fresh applicant</button>
+          <button type="button" data-email="committee01@scholar.test">Committee</button>
+          <button type="button" data-email="coordinator01@scholar.test">Coordinator</button>
+        </div>
+      </details>
+    </div>
+  </section>
 </div>
 {% endblock %}
 
@@ -42,60 +52,40 @@ const msg = document.getElementById('msg');
 const go = document.getElementById('go');
 const emailInput = document.getElementById('email');
 const passwordInput = document.getElementById('password');
+const next = safeNext(new URLSearchParams(location.search).get('next'));
+if (next) document.getElementById('to-register').href = '/register?next=' + encodeURIComponent(next);
 
-api('/api/auth/me')
-  .then(user => {
-    if (user) {
-      goHome(user);
-    }
-  })
-  .catch(() => {
-    // Stay on the login page if no active session exists.
-  });
+currentUser().then(user => { if (user) next ? (location.href = next) : goHome(user); });
+
+document.querySelectorAll('[data-email]').forEach(b => b.addEventListener('click', () => {
+  emailInput.value = b.dataset.email; passwordInput.value = 'Test@1234'; go.focus();
+}));
+
+function mark(input, bad) { input.setAttribute('aria-invalid', bad ? 'true' : 'false'); }
 
 f.addEventListener('submit', async (e) => {
   e.preventDefault();
   show(msg, '');
-
   const email = emailInput.value.trim();
   const password = passwordInput.value;
+  mark(emailInput, !email); mark(passwordInput, !password);
 
-  if (!email && !password) {
-    return show(
-      msg,
-      'Please enter your email and password.',
-      'error'
-    );
-  }
-
-  if (!email) {
-    return show(msg, 'Please enter your email.', 'error');
-  }
-
-  if (!password) {
-    return show(msg, 'Please enter your password.', 'error');
+  if (!email || !password) {
+    (!email ? emailInput : passwordInput).focus();
+    return show(msg, !email && !password ? 'Please enter your email and password.'
+      : (!email ? 'Please enter your email.' : 'Please enter your password.'), 'error');
   }
 
   go.disabled = true;
   go.textContent = 'Signing in...';
-
   try {
-    const user = await api('/api/auth/login', {
-      method: 'POST',
-      body: { email, password }
-    });
-
-    goHome(user);
-
+    const user = await api('/api/auth/login', { method: 'POST', body: { email, password } });
+    if (next && (user.role === 'applicant' || !next.startsWith('/apply'))) location.href = next;
+    else goHome(user);
   } catch (err) {
-    show(
-      msg,
-      err.message || 'Invalid email or password. Please try again.',
-      'error'
-    );
-
+    show(msg, err.message || 'Invalid email or password. Please try again.', 'error');
     go.disabled = false;
-    go.textContent = 'Login';
+    go.textContent = 'Log in';
   }
 });
 </script>

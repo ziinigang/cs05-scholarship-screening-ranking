@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, brand %}
+{% block body %}
+{% set user = session.get('user') or {} %}
+{% set role = user.get('role') %}
+{% macro link(href, label, ico, extra='') -%}
+  <a class="nav-link" href="{{ href }}" {% if request.path == href or request.path.startswith(href + '/') %}aria-current="page"{% endif %} {{ extra|safe }}>{{ icon(ico) }}<span>{{ label }}</span></a>
+{%- endmacro %}
+<div class="app-shell" id="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Sidebar">
+    {{ brand('/') }}
+    <nav class="nav-group" aria-label="Main navigation">
+      <div class="nav-label">Workspace</div>
+      {% if role == 'applicant' %}
+        {{ link('/applicant-dashboard', 'My applications', 'home') }}
+        {{ link('/scholarships', 'Browse scholarships', 'award') }}
+        {{ link('/apply', 'New application', 'file') }}
+        <a class="nav-link" href="/notifications" id="nav-notifications" {% if request.path == '/notifications' %}aria-current="page"{% endif %}>{{ icon('bell') }}<span>Notifications</span></a>
+      {% elif role in ('committee', 'coordinator') %}
+        {{ link('/dashboard', 'Rankings & decisions', 'chart') }}
+        {% if role == 'coordinator' %}{{ link('/manage-scholarships', 'Manage scholarships', 'sliders') }}{% endif %}
+        {{ link('/scholarships', 'Scholarship listing', 'award') }}
+        {{ link('/pipeline', 'Pipeline', 'flow') }}
+        {{ link('/audit-trail', 'Audit trail', 'shield') }}
+      {% else %}
+        {{ link('/login', 'Log in', 'lock') }}
+        {{ link('/scholarships', 'Scholarships', 'award') }}
+      {% endif %}
+    </nav>
+    <nav class="nav-group" aria-label="About the system">
+      <div class="nav-label">About the system</div>
+      {{ link('/architecture', 'Architecture', 'layers') }}
+      {{ link('/compare', 'AI slop vs. engineered', 'columns') }}
+    </nav>
+    {% if user %}
+    <div class="sidebar-user">
+      <div class="who">
+        <span class="avatar" aria-hidden="true">{{ (user.name or '?')[:1] }}{{ (user.name or ' ').split(' ')[-1][:1] }}</span>
+        <div style="min-width:0"><b title="{{ user.email }}">{{ user.name }}</b><small>{{ 'Coordinator (admin)' if role == 'coordinator' else role }}</small></div>
+      </div>
+      <button type="button" id="logout">{{ icon('logout') }} Log out</button>
+    </div>
+    {% endif %}
+  </aside>
+  <div class="scrim" onclick="document.getElementById('shell').classList.remove('nav-open')"></div>
+
+  <div class="app-main">
+    <header class="app-top">
+      <button class="btn-ghost icon-btn menu-btn" type="button" aria-label="Open navigation" aria-controls="sidebar"
+              onclick="document.getElementById('shell').classList.toggle('nav-open')">{{ icon('menu') }}</button>
+      <div class="crumbs">{% block crumbs %}Workspace{% endblock %}</div>
+      <div class="spacer"></div>
+      <a class="btn btn-ghost btn-sm" href="/">{{ icon('home') }} <span class="hide-sm">Home</span></a>
+    </header>
+    <main id="main" class="app-content">
+      {% block content %}{% endblock %}
+    </main>
+    <footer class="app-footer">ELEC4 Python Case Study &middot; Scholarship Management &amp; Ranking System &middot; sample data only</footer>
+  </div>
+</div>
+{% endblock %}

@@ -1,270 +1,310 @@
 
-{% extends "base.html" %}
-
-{% block title %}Applicant Dashboard{% endblock %}
+{% extends "base_app.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}My applications{% endblock %}
+{% block crumbs %}Workspace / <b>My applications</b>{% endblock %}
 
 {% block content %}
-<div class="card">
-    <h1>Applicant Dashboard</h1>
-    <p>
-        Welcome to your scholarship dashboard. Here you can monitor
-        your application status, eligibility, ranking, and committee decision.
-    </p>
+{% set user = session.get('user') %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Applicant dashboard</span>
+    <h1>Hello, {{ user.name.split(' ')[0] }}</h1>
+    <p>Track each application from submission to the committee's decision.</p>
+  </div>
+  <a class="btn btn-gold" href="/scholarships">{{ icon('plus') }} Apply to another scholarship</a>
 </div>
 
-<div id="loading" class="card">
-    Loading your application information...
+<div id="flash" role="status"></div>
+
+<div class="stats" style="margin-bottom:1.4rem" aria-live="polite">
+  <div class="stat hl"><b id="s-total">–</b><span>applications</span></div>
+  <div class="stat"><b id="s-pending">–</b><span>pending</span></div>
+  <div class="stat"><b id="s-review">–</b><span>under review</span></div>
+  <div class="stat"><b id="s-decided">–</b><span>decided</span></div>
 </div>
 
-<div id="dashboard-content" hidden>
-
-    <div class="card">
-        <h2>Application Overview</h2>
-
-        <div class="stats">
-            <div class="stat">
-                <b id="app-status">-</b>
-                <span>Application Status</span>
-            </div>
-
-            <div class="stat">
-                <b id="app-rank">-</b>
-                <span>Ranking</span>
-            </div>
-
-            <div class="stat">
-                <b id="app-score">-</b>
-                <span>Total Score</span>
-            </div>
-
-            <div class="stat">
-                <b id="app-decision">-</b>
-                <span>Committee Decision</span>
-            </div>
-        </div>
-
-        <h3>Score Breakdown</h3>
-        <div id="score-breakdown">
-            <p>Score breakdown is not available yet.</p>
-        </div>
-    </div>
-
-    <div class="card">
-        <h2>Application Information</h2>
-
-        <p>
-            <strong>Student Number:</strong>
-            <span id="student-no">-</span>
-        </p>
-
-        <p>
-            <strong>Applicant Name:</strong>
-            <span id="app-name">-</span>
-        </p>
-
-        <p>
-            <strong>Province:</strong>
-            <span id="app-province">-</span>
-        </p>
-
-        <p>
-            <strong>Municipality:</strong>
-            <span id="app-municipality">-</span>
-        </p>
-
-        <p id="eligibility-reason"></p>
-    </div>
-
-    <div class="card">
-        <h2>Committee Decision</h2>
-
-        <p id="decision-message">
-            No committee decision has been recorded yet.
-        </p>
-    </div>
-
+<div id="list">
+  <div class="skeleton" style="height:220px;margin-bottom:1rem"></div>
+  <div class="skeleton" style="height:220px"></div>
 </div>
-
-<div id="no-application" class="card" hidden>
-    <h2>No Application Submitted</h2>
-    <p>You have not submitted a scholarship application yet.</p>
-    <a class="btn" href="/apply">Apply for Scholarship</a>
-</div>
-
-<div id="error-message" role="alert"></div>
+<div id="msg" role="alert"></div>
 {% endblock %}
 
 {% block script %}
 <script>
-const loading = document.getElementById('loading');
-const content = document.getElementById('dashboard-content');
-const noApplication = document.getElementById('no-application');
-const errorMessage = document.getElementById('error-message');
+const params = new URLSearchParams(location.search);
+const flash = document.getElementById('flash');
 
-const decisions = {
-    approve: 'Approved',
-    reject: 'Rejected',
-    hold: 'On Hold'
+if (params.get('saved')) {
+  show(
+    flash,
+    params.get('docs') === 'missing'
+      ? 'Application saved. Upload both required documents so it can be screened.'
+      : 'Application saved. It will be screened and ranked in the next pipeline run.',
+    params.get('docs') ? 'info' : 'ok'
+  );
+} else if (params.get('withdrawn')) {
+  show(flash, 'Your application was withdrawn.', 'ok');
+}
+
+const LABELS = {
+  gwa: 'GWA',
+  income: 'Family income',
+  residency: 'Residency',
+  essay: 'Essay'
 };
 
-function setText(id, value) {
-    document.getElementById(id).textContent = value ?? '-';
-}
+const DOC_LABELS = {{ DOCUMENT_TYPES|tojson }};
+const REQUIRED_DOCS = {{ REQUIRED_DOCUMENTS|list|tojson }};
 
-function displayScoreBreakdown(data) {
-    const container = document.getElementById('score-breakdown');
-    container.replaceChildren();
+function tracker(a) {
+  const ol = el('ol', undefined, 'tracker');
+  ol.setAttribute('aria-label', 'Application progress');
 
-    const breakdown = data.score_breakdown;
+  const docsDone = !a.documents_missing.length;
+  const screened = a.status !== 'pending';
 
-    if (data.status !== 'eligible' || !breakdown) {
-        const message = document.createElement('p');
+  const steps = [
+    ['Submitted', 'done'],
+    ['Documents', docsDone ? 'done' : 'current'],
+    ['Screening', screened ? 'done' : (docsDone ? 'current' : '')],
+    [screened ? a.tracking_status : 'Decision', '']
+  ];
 
-        if (data.status === 'pending') {
-            message.textContent =
-                'Your score breakdown will be available after screening and ranking.';
-        } else if (data.status === 'ineligible') {
-            message.textContent =
-                'A score breakdown is not available because your application is ineligible.';
-        } else {
-            message.textContent =
-                'Score breakdown is not available yet.';
-        }
+  if (a.tracking_status === 'Approved') steps[3][1] = 'done';
+  else if (a.tracking_status === 'Rejected') steps[3][1] = 'end-bad';
+  else if (a.tracking_status === 'Waitlisted') steps[3][1] = 'end-wait';
+  else if (screened) steps[3][1] = 'current';
 
-        container.appendChild(message);
-        return;
+  steps.forEach(([label, state]) => {
+    const li = el('li', label, state);
+
+    if (state === 'current') {
+      li.setAttribute('aria-current', 'step');
     }
 
-    const criteria = [
-        { key: 'gwa', label: 'GWA' },
-        { key: 'income', label: 'Family Income' },
-        { key: 'residency', label: 'Residency' },
-        { key: 'essay', label: 'Essay' }
+    ol.append(li);
+  });
+
+  return ol;
+}
+
+function breakdown(a) {
+  const box = el('div', undefined, 'breakdown');
+
+  Object.entries(a.score_breakdown || {}).forEach(([key, item]) => {
+    const row = el('div', undefined, 'breakdown-row');
+    const meter = el('div', undefined, 'meter');
+    const fill = el('span');
+
+    fill.style.width =
+      (item.out_of ? item.points / item.out_of * 100 : 0) + '%';
+
+    meter.append(fill);
+
+    row.append(
+      el('span', LABELS[key] || key),
+      meter,
+      el('b', num2(item.points) + ' / ' + num2(item.out_of))
+    );
+
+    box.append(row);
+  });
+
+  return box;
+}
+
+function reasonBox(a) {
+  if (a.tracking_status === 'Approved') {
+    return ['ok', 'check', 'Congratulations! The committee approved your application.'];
+  }
+
+  if (a.tracking_status === 'Rejected') {
+    return [
+      'bad',
+      'x',
+      a.reason
+        ? 'Not approved: ' + a.reason
+        : 'The committee did not approve this application.'
     ];
+  }
 
-    const list = document.createElement('ul');
+  if (a.tracking_status === 'Waitlisted') {
+    return [
+      '',
+      'clock',
+      'You are eligible but the slots are filled. You may be moved up if a slot opens.'
+    ];
+  }
 
-    criteria.forEach(criterion => {
-        const item = breakdown[criterion.key];
+  if (a.documents_missing.length) {
+    return [
+      '',
+      'alert',
+      'Upload your ' +
+        a.documents_missing.map(k => DOC_LABELS[k].toLowerCase()).join(' and ') +
+        ' to continue.'
+    ];
+  }
 
-        if (!item) return;
+  if (a.status === 'pending') {
+    return ['', 'clock', a.reason || 'Waiting for the next screening run.'];
+  }
 
-        const row = document.createElement('li');
+  if (a.status === 'ineligible') {
+    return [
+      'bad',
+      'info',
+      a.reason || 'This application did not meet the eligibility rules.'
+    ];
+  }
 
-        row.textContent =
-            criterion.label + ': ' +
-            Number(item.points).toFixed(2) + ' / ' +
-            Number(item.out_of).toFixed(2) + ' points';
-
-        list.appendChild(row);
-    });
-
-    container.appendChild(list);
+  return [
+    'ok',
+    'info',
+    'You meet the requirements. The committee is reviewing the ranking.'
+  ];
 }
 
-function displayApplication(data) {
-    setText(
-        'app-status',
-        (data.status || 'unknown').toUpperCase()
+function appCard(a) {
+  const card = el('article', undefined, 'app-card');
+  const head = el('div', undefined, 'row-between');
+  const title = el('div');
+  const h = el('h2');
+
+  h.style.margin = '0';
+
+  const link = el('a', a.scholarship_title || 'Scholarship #' + a.scholarship_id);
+  link.href = '/scholarships/' + a.scholarship_id;
+  link.style.color = 'inherit';
+  link.style.textDecoration = 'none';
+
+  h.append(link);
+
+  title.append(
+    h,
+    el(
+      'span',
+      'Student no. ' + a.student_no + ' · submitted ' + formatDate(a.submitted_at),
+      'hint'
+    )
+  );
+
+  head.append(title, trackingBadge(a.tracking_status));
+
+  const grid = el('div', undefined, 'app-card-grid');
+  const left = el('div');
+
+  left.append(tracker(a));
+
+  const [kind, ic, text] = reasonBox(a);
+  const reason = el('div', undefined, 'reason ' + kind);
+
+  reason.append(svgIcon(ic), el('span', text));
+  left.append(reason);
+
+  const right = el('div');
+  const stats = el('div', undefined, 'mini-stats');
+
+  [
+    [a.rank ? '#' + a.rank : '—', 'rank'],
+    [a.status === 'eligible' ? num2(a.score) : '—', 'score / 100'],
+    [num2(a.gwa), 'GWA']
+  ].forEach(([v, l]) => {
+    const d = el('div');
+    d.append(el('b', v), el('span', l));
+    stats.append(d);
+  });
+
+  right.append(stats);
+
+  if (a.score_breakdown) {
+    right.append(breakdown(a));
+  }
+
+  const docs = el('ul', undefined, 'checklist');
+  docs.style.marginTop = '1rem';
+
+  Object.entries(DOC_LABELS).forEach(([key, label]) => {
+    const uploaded = a.documents_uploaded.includes(key);
+    const required = REQUIRED_DOCS.includes(key);
+
+    docs.append(
+      el(
+        'li',
+        label,
+        uploaded ? 'ok' : (required ? 'missing' : 'optional')
+      )
     );
+  });
 
-    setText(
-        'app-rank',
-        data.rank ? '#' + data.rank : 'Not ranked'
-    );
+  right.append(docs);
+  grid.append(left, right);
 
-    setText(
-        'app-score',
-        data.score !== null &&
-        data.score !== undefined &&
-        data.status === 'eligible'
-            ? Number(data.score).toFixed(2) + ' / 100'
-            : 'Not available'
-    );
+  const actions = el('div', undefined, 'form-actions');
 
-    // Only display a decision actually recorded by the committee.
-    const effectiveDecision = data.decision;
+  const open = el(
+    'a',
+    a.status === 'pending' ? 'Edit or upload documents' : 'View application',
+    'btn btn-sm' + (a.status === 'pending' ? '' : ' btn-outline')
+  );
 
-    setText(
-        'app-decision',
-        decisions[effectiveDecision] || 'No decision yet'
-    );
+  open.href = '/apply?application=' + a.id;
+  actions.append(open);
 
-    setText('student-no', data.student_no);
-    setText('app-name', data.name);
-    setText('app-province', data.province);
-    setText('app-municipality', data.municipality);
+  if (a.slot_zone) {
+    actions.append(el('span', a.slot_zone, 'badge gold plain'));
+  }
 
-    displayScoreBreakdown(data);
+  card.append(head, grid, actions);
 
-    const reason = document.getElementById('eligibility-reason');
-
-    if (data.status === 'ineligible') {
-        reason.textContent = data.reason ||
-            'Your application did not meet the eligibility requirements.';
-    } else if (data.status === 'pending') {
-        reason.textContent =
-            'Your application is waiting for the screening and ranking process.';
-    } else {
-        reason.textContent =
-            'Your application meets the eligibility requirements.';
-    }
-
-    const decisionMessage =
-        document.getElementById('decision-message');
-
-    if (effectiveDecision === 'approve') {
-        decisionMessage.textContent =
-            'The committee has approved your application.';
-    } else if (effectiveDecision === 'reject') {
-        decisionMessage.textContent =
-            'The committee has rejected your application.';
-    } else if (effectiveDecision === 'hold') {
-        decisionMessage.textContent =
-            'Your application is currently on hold.';
-    } else {
-        decisionMessage.textContent =
-            'No committee decision has been recorded yet. Please wait for the committee to review your application.';
-    }
-
-    loading.hidden = true;
-    content.hidden = false;
+  return card;
 }
 
-async function loadDashboard() {
-    try {
-        const user = await api('/api/auth/me');
+async function load() {
+  const list = document.getElementById('list');
 
-        if (!user) {
-            location.href = '/login';
-            return;
-        }
+  try {
+    const data = await api('/api/my-applications');
+    const apps = data.applications;
 
-        if (user.role !== 'applicant') {
-            goHome(user);
-            return;
-        }
+    const count = s =>
+      apps.filter(a => a.tracking_status === s).length;
 
-        try {
-            const data = await api('/api/my-application');
-            displayApplication(data);
+    document.getElementById('s-total').textContent = apps.length;
+    document.getElementById('s-pending').textContent = count('Pending');
+    document.getElementById('s-review').textContent = count('Under Review');
 
-        } catch (err) {
-            loading.hidden = true;
+    document.getElementById('s-decided').textContent =
+      count('Approved') +
+      count('Rejected') +
+      count('Waitlisted');
 
-            if (err.status === 404) {
-                noApplication.hidden = false;
-            } else {
-                throw err;
-            }
-        }
+    list.replaceChildren(...apps.map(appCard));
 
-    } catch (err) {
-        loading.hidden = true;
-        show(errorMessage, err.message, 'error');
+    if (!apps.length) {
+      const empty = emptyState(
+        'No applications yet',
+        'Browse the open scholarships and send your first application.',
+        'award'
+      );
+
+      const a = el('a', 'Browse scholarships', 'btn');
+      a.href = '/scholarships';
+
+      empty.append(a);
+
+      // Fixed: append the empty state directly instead of using undefined "box".
+      list.append(empty);
     }
+
+  } catch (err) {
+    list.replaceChildren();
+    show(document.getElementById('msg'), err.message, 'error');
+  }
 }
 
-loadDashboard();
+load();
 </script>
 {% endblock %}

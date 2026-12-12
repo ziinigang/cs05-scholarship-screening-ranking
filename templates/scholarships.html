@@ -1,0 +1,73 @@
+{% extends ("base_app.html" if session.get('user') else "base_public.html") %}
+{% from "_macros.html" import icon %}
+{% block title %}Scholarships{% endblock %}
+{% block crumbs %}Workspace / <b>Scholarships</b>{% endblock %}
+
+{% block content %}
+{% set user = session.get('user') %}
+<div class="{{ '' if user else 'page' }}">
+  <div class="page-head">
+    <div>
+      <span class="eyebrow">Programs</span>
+      <h1>Available scholarships</h1>
+      <p>Every program with its slots, rules and live status. Apply to as many as you qualify for.</p>
+    </div>
+    {% if user and user.role == 'coordinator' %}
+      <a class="btn" href="/manage-scholarships">{{ icon('sliders') }} Manage programs</a>
+    {% endif %}
+  </div>
+
+  <div class="filters" role="search">
+    <div class="input-icon">
+      {{ icon('search') }}
+      <input id="q" type="search" placeholder="Search by title or sponsor" aria-label="Search scholarships">
+    </div>
+    <div class="chip-group" role="group" aria-label="Filter by status">
+      <button class="chip" type="button" data-status="" aria-pressed="true">All</button>
+      <button class="chip" type="button" data-status="Available" aria-pressed="false">Available</button>
+      <button class="chip" type="button" data-status="Full Slots" aria-pressed="false">Full slots</button>
+      <button class="chip" type="button" data-status="Closed" aria-pressed="false">Closed</button>
+    </div>
+  </div>
+
+  <p id="count" class="hint" aria-live="polite" style="margin-bottom:1rem"></p>
+  <div id="msg" role="alert"></div>
+  <div class="grid grid-3" id="list">
+    <div class="skeleton" style="height:250px"></div>
+    <div class="skeleton" style="height:250px"></div>
+    <div class="skeleton" style="height:250px"></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+{% set u = session.get('user') %}
+const canApply = {{ 'false' if u and u.role != 'applicant' else 'true' }};
+let all = [];
+let status = new URLSearchParams(location.search).get('status') || '';
+
+function render() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const items = all.filter(p => (!status || p.status === status) &&
+    (!q || p.title.toLowerCase().includes(q) || p.sponsor.toLowerCase().includes(q)));
+  const list = document.getElementById('list');
+  list.replaceChildren(...items.map(p => programCard(p, canApply)));
+  if (!items.length) list.append(emptyState('No scholarships match', 'Try another search word or status filter.', 'search'));
+  document.getElementById('count').textContent = items.length + ' of ' + all.length + ' scholarships shown';
+}
+
+document.querySelectorAll('.chip').forEach(chip => {
+  chip.setAttribute('aria-pressed', chip.dataset.status === status);
+  chip.addEventListener('click', () => {
+    status = chip.dataset.status;
+    document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === chip));
+    render();
+  });
+});
+document.getElementById('q').addEventListener('input', render);
+
+api('/api/scholarships').then(d => { all = d.scholarships; render(); })
+  .catch(err => { document.getElementById('list').replaceChildren(); show(document.getElementById('msg'), err.message, 'error'); });
+</script>
+{% endblock %}

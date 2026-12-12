@@ -1,477 +1,407 @@
-﻿
-{% extends "base.html" %}
-{% block title %}My application{% endblock %}
+{% extends "base_app.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Scholarship application{% endblock %}
+{% block crumbs %}<a href="/applicant-dashboard">My applications</a> / <b>Application</b>{% endblock %}
 
 {% block content %}
-<div class="card">
-  <h1>My scholarship application</h1>
-
-  <div id="status" aria-live="polite"></div>
-  <div id="score-breakdown"></div>
-  <div id="committee-decision" aria-live="polite"></div>
-
-  <p class="hint">Fields marked * are required.</p>
-
-  <form id="f" novalidate>
-    <div class="row">
-      <div>
-        <label class="req" for="student_no">Student number</label>
-        <input id="student_no" required>
-      </div>
-      <div>
-        <label class="req" for="name">Full name</label>
-        <input id="name" required>
-      </div>
-    </div>
-
-    <div class="row">
-      <div>
-        <label class="req" for="gwa">GWA (1.00 best, 5.00 failing)</label>
-        <input id="gwa" inputmode="decimal" required>
-      </div>
-      <div>
-        <label class="req" for="income">Annual family income (PHP)</label>
-        <input id="income" inputmode="numeric" required>
-      </div>
-    </div>
-
-    <div class="row">
-      <div>
-        <label class="req" for="province">Province</label>
-        <select id="province" required>
-          <option value="">Loading provinces...</option>
-        </select>
-      </div>
-      <div>
-        <label class="req" for="municipality">City / municipality</label>
-        <input id="municipality" required>
-      </div>
-    </div>
-
-    <label for="essay_score">Essay or extracurricular score (0 to 100; enter 0 if the score is zero, or leave blank while pending evaluation)</label>
-    <input id="essay_score" inputmode="numeric">
-
-    <div id="msg" role="alert"></div>
-
-    <button id="save" type="submit">Submit application</button>
-    <button id="del" type="button" class="danger" hidden>Delete application</button>
-  </form>
+<div class="page-head">
+  <div>
+    <span class="eyebrow" id="mode-label">New application</span>
+    <h1 id="page-title">Apply for a scholarship</h1>
+    <p id="page-sub">Fill in your details, upload the required documents, then submit.</p>
+  </div>
 </div>
+
+<div id="top-msg" role="alert"></div>
+
+<!-- Step 0: pick a program (shown when no scholarship is chosen) -->
+<section id="picker" class="card" hidden>
+  <div class="card-head"><h2>Choose a scholarship</h2><a class="btn btn-outline btn-sm" href="/scholarships">Browse with details</a></div>
+  <div class="grid grid-3" id="picker-list"></div>
+</section>
+
+<div class="detail-layout" id="form-wrap" hidden>
+  <form id="f" novalidate>
+    <section class="card">
+      <div class="card-head">
+        <h2>1. Personal and academic details</h2>
+        <span id="status-badge"></span>
+      </div>
+      <div id="lock-note" class="reason" hidden></div>
+      <p class="hint">Fields marked <span style="color:var(--bad)">*</span> are required.</p>
+
+      <div class="field-row">
+        <div>
+          <label class="req" for="student_no">Student number</label>
+          <input id="student_no" name="student_no" required autocomplete="off" placeholder="2026-0001">
+        </div>
+        <div>
+          <label class="req" for="name">Full name</label>
+          <input id="name" name="name" required autocomplete="name" placeholder="Juan Dela Cruz">
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div>
+          <label class="req" for="gwa">GWA (1.00 best, 5.00 failing)</label>
+          <input id="gwa" name="gwa" inputmode="decimal" required placeholder="1.75" aria-describedby="gwa-hint">
+          <p class="hint" id="gwa-hint">This program accepts <span id="gwa-limit">2.00</span> or better.</p>
+        </div>
+        <div>
+          <label class="req" for="income">Annual family income (PHP)</label>
+          <input id="income" name="income" inputmode="numeric" required placeholder="180,000" aria-describedby="income-hint">
+          <p class="hint" id="income-hint">Ceiling for this program: <span id="income-limit">₱250,000</span>.</p>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div>
+          <label class="req" for="province">Province</label>
+          <select id="province" name="province" required><option value="">Loading provinces...</option></select>
+        </div>
+        <div>
+          <label class="req" for="municipality">City / municipality</label>
+          <input id="municipality" name="municipality" required autocomplete="address-level2" placeholder="Lingayen">
+        </div>
+      </div>
+
+      <label for="essay_score">Essay or extracurricular score (0 to 100)</label>
+      <input id="essay_score" name="essay_score" inputmode="numeric" placeholder="Leave blank if not yet evaluated" aria-describedby="essay-hint">
+      <p class="hint" id="essay-hint">Enter 0 if the score is zero. Leave blank while it is pending evaluation; the application stays Pending until it is filled.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>2. Required documents</h2>
+        <span class="hint" style="margin:0">PNG, JPEG or WEBP · up to 5 MB each</span>
+      </div>
+      <div class="stack">
+        {% for key, label in DOCUMENT_TYPES.items() %}
+        <div class="dropzone" data-doc="{{ key }}">
+          <div class="dz-thumb">{{ icon('upload') }}</div>
+          <div>
+            <label class="dz-title" for="file-{{ key }}">{{ label }}{% if key in REQUIRED_DOCUMENTS %} <span style="color:var(--bad)">*</span>{% endif %}</label>
+            <div class="dz-sub" id="sub-{{ key }}">{{ 'Required' if key in REQUIRED_DOCUMENTS else 'Optional' }} · drop an image here or click to choose</div>
+          </div>
+          <span class="dz-action badge plain" id="state-{{ key }}">{{ 'Required' if key in REQUIRED_DOCUMENTS else 'Optional' }}</span>
+          <input type="file" id="file-{{ key }}" name="{{ key }}" accept="image/png,image/jpeg,image/webp" aria-describedby="sub-{{ key }}">
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <div id="msg" role="alert" aria-live="assertive"></div>
+    <div class="form-actions">
+      <button id="save" type="submit">{{ icon('send') }} <span>Submit application</span></button>
+      <a class="btn btn-ghost" href="/applicant-dashboard">Cancel</a>
+      <button id="del" type="button" class="danger" hidden>{{ icon('trash') }} Withdraw application</button>
+    </div>
+  </form>
+
+  <aside class="sticky">
+    <div class="card">
+      <span class="tag" id="sum-sponsor"></span>
+      <h3 id="sum-title" style="margin:.35rem 0 .6rem"></h3>
+      <div id="sum-status" style="margin-bottom:.8rem"></div>
+      <div id="sum-meter"></div>
+      <dl class="kv" style="margin-top:1rem">
+        <div><dt>Deadline</dt><dd id="sum-deadline"></dd></div>
+        <div><dt>Residency points</dt><dd id="sum-province"></dd></div>
+      </dl>
+    </div>
+    <div class="card">
+      <h3>Your checklist</h3>
+      <ul class="checklist" id="checklist">
+        <li data-check="details">Personal and academic details</li>
+        {% for key, label in DOCUMENT_TYPES.items() %}
+        <li data-check="{{ key }}" class="{{ '' if key in REQUIRED_DOCUMENTS else 'optional' }}">{{ label }}</li>
+        {% endfor %}
+      </ul>
+      <p class="hint">Screening starts after both required documents are uploaded.</p>
+    </div>
+  </aside>
+</div>
+
+<dialog id="confirm-del" aria-labelledby="del-title">
+  <div class="dialog-head"><h2 id="del-title">Withdraw this application?</h2></div>
+  <div class="dialog-body">
+    <p>Your details and uploaded documents for this scholarship will be deleted. You can apply again while the program is open.</p>
+    <div class="form-actions">
+      <button type="button" class="danger" id="del-yes">Withdraw</button>
+      <button type="button" class="btn-ghost" id="del-no">Keep it</button>
+    </div>
+  </div>
+</dialog>
 {% endblock %}
 
 {% block script %}
 <script>
+const params = new URLSearchParams(location.search);
 const f = document.getElementById('f');
 const msg = document.getElementById('msg');
 const save = document.getElementById('save');
 const del = document.getElementById('del');
-
-let mine = null;
-let provincesReady = false;
-
-const FIELDS = [
-  'student_no',
-  'name',
-  'gwa',
-  'income',
-  'province',
-  'municipality',
-  'essay_score'
-];
-
-const REQUIRED = {
-  student_no: 'student number',
-  name: 'full name',
-  gwa: 'GWA',
-  income: 'family income',
-  province: 'province',
-  municipality: 'city or municipality'
-};
-
-const KIND = {
-  eligible: 'ok',
-  ineligible: 'bad',
-  pending: 'wait',
-  approved: 'ok',
-  rejected: 'bad',
-  hold: 'wait'
-};
-
-const DECISION_LABELS = {
-  approve: 'Approved',
-  reject: 'Rejected',
-  hold: 'On hold'
-};
-
+const FIELDS = ['student_no', 'name', 'gwa', 'income', 'province', 'municipality', 'essay_score'];
+const REQUIRED = { student_no: 'student number', name: 'full name', gwa: 'GWA', income: 'family income',
+                   province: 'province', municipality: 'city or municipality' };
+const REQUIRED_DOCS = {{ REQUIRED_DOCUMENTS|list|tojson }};
+const MAX_BYTES = 5 * 1024 * 1024;
 const isNum = s => /^\d+(\.\d+)?$/.test(s);
+
+let program = null;      // the scholarship being applied for
+let mine = null;         // the application when editing
+let existingDocs = {};   // doc_type -> document from the API
+const chosen = {};       // doc_type -> File chosen in this visit
 
 function fail(text, id) {
   show(msg, text, 'error');
+  FIELDS.forEach(k => { const n = document.getElementById(k); if (n) n.setAttribute('aria-invalid', k === id); });
   const n = document.getElementById(id);
   if (n) n.focus();
 }
 
-function formatPoints(value) {
-  return Number(value || 0).toFixed(2);
-}
-
 async function loadProvinces() {
-  if (provincesReady) return;
-
   const sel = document.getElementById('province');
-
   try {
     const d = await api('/api/psgc/provinces');
-
-    const ph = el('option', 'Select province');
-    ph.value = '';
-
-    sel.replaceChildren(
-      ph,
-      ...d.provinces.map(p => {
-        const o = el('option', p);
-        o.value = p;
-        return o;
-      })
-    );
+    const ph = el('option', 'Select province'); ph.value = '';
+    sel.replaceChildren(ph, ...d.provinces.map(p => { const o = el('option', p); o.value = p; return o; }));
   } catch (e) {
     const input = el('input');
-    input.id = 'province';
-    input.placeholder = 'Type your province';
-    input.required = true;
-
+    input.id = 'province'; input.required = true; input.placeholder = 'Type your province';
     sel.replaceWith(input);
-
-    show(
-      msg,
-      'Province list is unavailable, please type your province.',
-      'error'
-    );
+    show(document.getElementById('top-msg'), 'The province list is unavailable right now, so please type your province.', 'info');
   }
-
-  provincesReady = true;
 }
 
-function showStatus() {
-  const label = mine.status.charAt(0).toUpperCase() +
-    mine.status.slice(1);
-
-  const parts = [
-    el('span', label, 'badge ' + (KIND[mine.status] || ''))
-  ];
-
-  const note = [];
-
-  if (mine.rank) {
-    note.push('Rank #' + mine.rank);
-  }
-
-  if (
-    mine.score !== null &&
-    mine.score !== undefined &&
-    mine.status === 'eligible'
-  ) {
-    note.push(
-      'Total score: ' + formatPoints(mine.score) + ' / 100'
-    );
-  }
-
-  if (mine.reason) {
-    note.push(mine.reason);
-  }
-
-  if (note.length) {
-    parts.push(el('span', note.join(' | '), 'note'));
-  }
-
-  document.getElementById('status').replaceChildren(...parts);
+function fillSummary(p) {
+  document.getElementById('sum-sponsor').textContent = p.sponsor;
+  document.getElementById('sum-title').textContent = p.title;
+  document.getElementById('sum-status').replaceChildren(scholarshipBadge(p.status));
+  document.getElementById('sum-meter').replaceChildren(slotMeter(p.approved, p.slots));
+  document.getElementById('sum-deadline').textContent = p.deadline ? formatDate(p.deadline) : 'No deadline';
+  document.getElementById('sum-province').textContent = p.target_province;
+  document.getElementById('gwa-limit').textContent = num2(p.max_gwa);
+  document.getElementById('income-limit').textContent = peso(p.income_ceiling);
 }
 
-function showCommitteeDecision() {
-  const container = document.getElementById('committee-decision');
-  container.replaceChildren();
+// ----- Documents -----
+function zone(kind) { return document.querySelector('.dropzone[data-doc="' + kind + '"]'); }
 
-  container.append(el('h2', 'Committee Decision'));
-
-  const decision = mine.decision;
-
-  if (!decision) {
-    container.append(
-      el(
-        'p',
-        'No committee decision has been recorded yet. Please wait for the committee to review your application.'
-      )
-    );
-    return;
-  }
-
-  const label = DECISION_LABELS[decision];
-
-  if (!label) {
-    container.append(
-      el('p', 'The committee decision is not recognized.')
-    );
-    return;
-  }
-
-  container.append(
-    el('span', label, 'badge ' + (KIND[decision] || ''))
-  );
-
-  if (decision === 'approve') {
-    container.append(
-      el('p', 'The committee has approved your application.')
-    );
-  } else if (decision === 'reject') {
-    container.append(
-      el('p', 'The committee has rejected your application.')
-    );
+function paintZone(kind) {
+  const box = zone(kind);
+  const thumb = box.querySelector('.dz-thumb');
+  const sub = document.getElementById('sub-' + kind);
+  const state = document.getElementById('state-' + kind);
+  const required = REQUIRED_DOCS.includes(kind);
+  box.classList.remove('done', 'invalid');
+  if (chosen[kind]) {
+    const img = el('img'); img.alt = ''; img.src = URL.createObjectURL(chosen[kind]);
+    thumb.replaceChildren(img);
+    sub.textContent = chosen[kind].name + ' · ' + (chosen[kind].size / 1024).toFixed(0) + ' KB · ready to upload';
+    state.textContent = 'Selected'; state.className = 'dz-action badge gold';
+    box.classList.add('done');
+  } else if (existingDocs[kind]) {
+    const img = el('img'); img.alt = ''; img.src = existingDocs[kind].url;
+    thumb.replaceChildren(img);
+    sub.textContent = existingDocs[kind].original_name + ' · ' + existingDocs[kind].size + ' · uploaded';
+    state.textContent = 'Uploaded'; state.className = 'dz-action badge ok';
+    box.classList.add('done');
   } else {
-    container.append(
-      el('p', 'Your application is currently on hold.')
-    );
+    thumb.replaceChildren(svgIcon('upload'));
+    sub.textContent = (required ? 'Required' : 'Optional') + ' · drop an image here or click to choose';
+    state.textContent = required ? 'Required' : 'Optional';
+    state.className = 'dz-action badge plain';
   }
+  updateChecklist();
 }
 
-function showBreakdown() {
-  const container = document.getElementById('score-breakdown');
-  container.replaceChildren();
-
-  if (mine.status === 'pending') {
-    container.append(
-      el('h2', 'Score breakdown'),
-      el(
-        'p',
-        'Your application is pending. Your score will be available after the screening and ranking process.'
-      )
-    );
-    return;
+function acceptFile(kind, file) {
+  const box = zone(kind);
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+    box.classList.add('invalid');
+    return show(msg, 'Only PNG, JPEG or WEBP images are accepted for documents.', 'error');
   }
-
-  if (mine.status === 'ineligible') {
-    container.append(
-      el('h2', 'Eligibility result'),
-      el(
-        'p',
-        mine.reason ||
-        'Your application did not meet the eligibility requirements.'
-      )
-    );
-    return;
+  if (file.size > MAX_BYTES) {
+    box.classList.add('invalid');
+    return show(msg, file.name + ' is larger than 5 MB. Please upload a smaller image.', 'error');
   }
+  show(msg, '');
+  chosen[kind] = file;
+  paintZone(kind);
+}
 
-  const breakdown = mine.score_breakdown;
+document.querySelectorAll('.dropzone').forEach(box => {
+  const kind = box.dataset.doc;
+  const input = box.querySelector('input[type=file]');
+  input.addEventListener('change', () => { if (input.files[0]) acceptFile(kind, input.files[0]); });
+  ['dragenter', 'dragover'].forEach(t => box.addEventListener(t, e => { e.preventDefault(); box.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach(t => box.addEventListener(t, () => box.classList.remove('drag')));
+  box.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0]) acceptFile(kind, e.dataTransfer.files[0]); });
+});
 
-  if (!breakdown) {
-    container.append(
-      el('h2', 'Score breakdown'),
-      el('p', 'Score breakdown is not available yet.')
-    );
-    return;
-  }
-
-  container.append(el('h2', 'Score breakdown'));
-
-  const table = document.createElement('table');
-  const thead = document.createElement('thead');
-  const header = document.createElement('tr');
-
-  ['Criterion', 'Points earned', 'Maximum points'].forEach(label => {
-    header.append(el('th', label));
+function updateChecklist() {
+  const detailsDone = Object.keys(REQUIRED).every(k => (document.getElementById(k).value || '').trim());
+  document.querySelectorAll('#checklist li').forEach(li => {
+    const key = li.dataset.check;
+    const ok = key === 'details' ? detailsDone : Boolean(chosen[key] || existingDocs[key]);
+    li.classList.toggle('ok', ok);
+    li.classList.toggle('missing', !ok && (key === 'details' || REQUIRED_DOCS.includes(key)) && mine !== null);
   });
+}
+f.addEventListener('input', updateChecklist);
 
-  thead.append(header);
-  table.append(thead);
+// ----- Loading -----
+function showPicker(list) {
+  document.getElementById('picker').hidden = false;
+  const open = list.filter(p => p.status === 'Available');
+  const grid = document.getElementById('picker-list');
+  grid.replaceChildren(...open.map(p => programCard(p, true)));
+  if (!open.length) grid.append(emptyState('No scholarships are open', 'Please check again later.', 'award'));
+}
 
-  const tbody = document.createElement('tbody');
+function lockForm(reason) {
+  FIELDS.forEach(k => { document.getElementById(k).disabled = true; });
+  document.querySelectorAll('.dropzone input').forEach(i => { i.disabled = true; });
+  save.hidden = true; del.hidden = true;
+  const note = document.getElementById('lock-note');
+  note.hidden = false;
+  note.replaceChildren(svgIcon('lock'), el('span', reason));
+}
 
-  const criteria = [
-    ['GWA', 'gwa'],
-    ['Family income', 'income'],
-    ['Residency', 'residency'],
-    ['Essay', 'essay']
-  ];
-
-  criteria.forEach(([label, key]) => {
-    const item = breakdown[key];
-
-    if (!item) return;
-
-    const tr = document.createElement('tr');
-
-    tr.append(
-      el('td', label),
-      el('td', formatPoints(item.points)),
-      el('td', formatPoints(item.out_of))
-    );
-
-    tbody.append(tr);
-  });
-
-  table.append(tbody);
-  container.append(table);
-
-  container.append(
-    el(
-      'p',
-      'Total score: ' + formatPoints(mine.score) + ' / 100'
-    )
-  );
+async function loadDocuments(appId) {
+  const d = await api('/api/applications/' + appId + '/documents');
+  existingDocs = {};
+  d.documents.forEach(doc => { existingDocs[doc.doc_type] = doc; });
+  Object.keys(chosen).forEach(k => delete chosen[k]);
+  document.querySelectorAll('.dropzone').forEach(b => paintZone(b.dataset.doc));
 }
 
 async function load() {
-  const user = await api('/api/auth/me');
+  const appId = params.get('application');
+  const scholarshipId = params.get('scholarship');
+  const [mineList, scholarships] = await Promise.all([api('/api/my-applications'), api('/api/scholarships')]);
 
-  if (!user) {
-    location.href = '/login';
-    return;
+  if (appId) mine = mineList.applications.find(a => String(a.id) === appId) || null;
+  if (!mine && scholarshipId) mine = mineList.applications.find(a => String(a.scholarship_id) === scholarshipId) || null;
+  if (mine && !appId) {
+    history.replaceState(null, '', '/apply?application=' + mine.id);
+    show(document.getElementById('top-msg'), 'You already applied for this scholarship, so here is your application.', 'info');
   }
+  const wanted = mine ? mine.scholarship_id : scholarshipId;
+  program = scholarships.scholarships.find(p => String(p.id) === String(wanted));
 
-  if (user.role !== 'applicant') {
-    return goHome(user);
+  if (!program) {
+    if (appId) show(document.getElementById('top-msg'), 'That application was not found.', 'error');
+    return showPicker(scholarships.scholarships);
+  }
+  if (!mine && program.status !== 'Available') {
+    show(document.getElementById('top-msg'), program.title + ' is ' + program.status.toLowerCase() + ' and is not accepting applications.', 'error');
+    return showPicker(scholarships.scholarships);
   }
 
   await loadProvinces();
+  fillSummary(program);
+  document.getElementById('form-wrap').hidden = false;
+  document.getElementById('page-title').textContent = program.title;
 
-  try {
-    mine = await api('/api/my-application');
-
+  if (mine) {
+    document.getElementById('mode-label').textContent = 'Your application';
+    document.getElementById('page-sub').textContent = 'Submitted ' + formatDate(mine.submitted_at) + '.';
     const p = document.getElementById('province');
-
-    if (
-      p.tagName === 'SELECT' &&
-      mine.province &&
-      !Array.from(p.options).some(o => o.value === mine.province)
-    ) {
-      const o = el('option', mine.province);
-      o.value = mine.province;
-      p.append(o);
+    if (p.tagName === 'SELECT' && mine.province && ![...p.options].some(o => o.value === mine.province)) {
+      const o = el('option', mine.province); o.value = mine.province; p.append(o);
     }
-
-    FIELDS.forEach(k => {
-      document.getElementById(k).value = mine[k] ?? '';
-    });
-
-    showStatus();
-    showBreakdown();
-    showCommitteeDecision();
-
-    save.textContent = 'Save changes';
-
-    const locked = mine.status !== 'pending';
-
-    del.hidden = locked;
-
-    if (locked) {
-      FIELDS.forEach(k => {
-        document.getElementById(k).disabled = true;
-      });
-
-      save.hidden = true;
+    FIELDS.forEach(k => { document.getElementById(k).value = mine[k] ?? ''; });
+    document.getElementById('status-badge').replaceChildren(trackingBadge(mine.tracking_status));
+    save.querySelector('span').textContent = 'Save changes';
+    await loadDocuments(mine.id);
+    if (mine.status !== 'pending') {
+      lockForm('Screening has started, so this application can no longer be changed. Track it on your dashboard.');
+    } else {
+      del.hidden = false;
+      if (mine.reason) {
+        const note = document.getElementById('lock-note');
+        note.hidden = false; note.classList.remove('bad');
+        note.replaceChildren(svgIcon('info'), el('span', mine.reason));
+      }
     }
-  } catch (e) {
-    if (e.status !== 404) {
-      show(msg, e.message, 'error');
+  } else {
+    document.querySelectorAll('.dropzone').forEach(b => paintZone(b.dataset.doc));
+  }
+  updateChecklist();
+}
+
+// ----- Submit -----
+async function uploadChosen(appId) {
+  const problems = [];
+  for (const [kind, file] of Object.entries(chosen)) {
+    const fd = new FormData();
+    fd.append('doc_type', kind);
+    fd.append('file', file);
+    try {
+      await api('/api/applications/' + appId + '/documents', { method: 'POST', body: fd });
+      delete chosen[kind];
+    } catch (err) {
+      zone(kind).classList.add('invalid');
+      problems.push(err.message);
     }
   }
+  return problems;
 }
 
 f.addEventListener('submit', async (e) => {
   e.preventDefault();
   show(msg, '');
-
-  const body = {};
-
-  FIELDS.forEach(k => {
-    body[k] = document.getElementById(k).value.trim();
-  });
-
-  body.income = body.income.replace(/,/g, '');
+  const body = { scholarship_id: program.id };
+  FIELDS.forEach(k => { body[k] = document.getElementById(k).value.trim(); });
+  body.income = body.income.replace(/[,\s₱]/g, '');
 
   const missing = Object.keys(REQUIRED).filter(k => !body[k]);
-
-  if (missing.length) {
-    return fail(
-      'Please enter: ' + missing.map(k => REQUIRED[k]).join(', ') + '.',
-      missing[0]
-    );
-  }
-
-  if (
-    !isNum(body.gwa) ||
-    Number(body.gwa) < 1 ||
-    Number(body.gwa) > 5
-  ) {
-    return fail(
-      'GWA must be a number from 1.00 to 5.00.',
-      'gwa'
-    );
-  }
-
-  if (!isNum(body.income)) {
-    return fail(
-      'Family income must be a number, 0 or more.',
-      'income'
-    );
-  }
-
-  if (
-    body.essay_score &&
-    (!isNum(body.essay_score) || Number(body.essay_score) > 100)
-  ) {
-    return fail(
-      'Essay score must be a number from 0 to 100.',
-      'essay_score'
-    );
-  }
+  if (missing.length) return fail('Please enter: ' + missing.map(k => REQUIRED[k]).join(', ') + '.', missing[0]);
+  if (!isNum(body.gwa) || Number(body.gwa) < 1 || Number(body.gwa) > 5) return fail('GWA must be a number from 1.00 to 5.00.', 'gwa');
+  if (!isNum(body.income)) return fail('Family income must be a number, 0 or more.', 'income');
+  if (body.essay_score && (!isNum(body.essay_score) || Number(body.essay_score) > 100)) return fail('Essay score must be a number from 0 to 100.', 'essay_score');
+  const docsMissing = REQUIRED_DOCS.filter(k => !chosen[k] && !existingDocs[k]);
 
   save.disabled = true;
-
+  save.querySelector('span').textContent = 'Saving...';
   try {
-    if (mine) {
-      await api('/api/applications/' + mine.id, {
-        method: 'PUT',
-        body
-      });
-    } else {
-      await api('/api/applications', {
-        method: 'POST',
-        body
-      });
+    if (mine) await api('/api/applications/' + mine.id, { method: 'PUT', body });
+    else {
+      const created = await api('/api/applications', { method: 'POST', body });
+      mine = { id: created.id, status: 'pending' };
+      history.replaceState(null, '', '/apply?application=' + created.id);
     }
-
-    show(
-      msg,
-      'Saved. The coordinator will rank applications soon.',
-      'ok'
-    );
-
-    await load();
-
+    const problems = await uploadChosen(mine.id);
+    if (problems.length) {
+      show(msg, 'Your details were saved, but some documents were not: ' + problems.join(' '), 'error');
+      await loadDocuments(mine.id);
+    } else {
+      const note = docsMissing.length ? '?saved=1&docs=missing' : '?saved=1';
+      location.href = '/applicant-dashboard' + note;
+      return;
+    }
   } catch (err) {
     show(msg, err.message, 'error');
   }
-
   save.disabled = false;
+  save.querySelector('span').textContent = mine ? 'Save changes' : 'Submit application';
 });
 
-del.addEventListener('click', async () => {
-  if (!confirm('Delete your application?')) return;
-
+const dialog = document.getElementById('confirm-del');
+del.addEventListener('click', () => dialog.showModal());
+document.getElementById('del-no').addEventListener('click', () => dialog.close());
+document.getElementById('del-yes').addEventListener('click', async () => {
   try {
-    await api('/api/applications/' + mine.id, {
-      method: 'DELETE'
-    });
-
-    location.reload();
-
+    await api('/api/applications/' + mine.id, { method: 'DELETE' });
+    location.href = '/applicant-dashboard?withdrawn=1';
   } catch (err) {
+    dialog.close();
     show(msg, err.message, 'error');
   }
 });
 
-load().catch(err => {
-  show(msg, err.message, 'error');
-});
+load().catch(err => show(document.getElementById('top-msg'), err.message, 'error'));
 </script>
 {% endblock %}

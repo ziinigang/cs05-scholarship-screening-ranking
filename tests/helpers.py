@@ -1,5 +1,8 @@
+import io
 import os
+import struct
 import tempfile
+import zlib
 from unittest.mock import patch
 
 from app import create_app
@@ -19,3 +22,30 @@ def make_client():
 
 def login(client, email, password=PASSWORD):
     return client.post("/api/auth/login", json={"email": email, "password": password})
+
+
+def png_bytes(width=4, height=4):
+    """A real, tiny PNG image for upload tests."""
+    raw = b"".join(b"\x00" + b"\x22\x8b\x22" * width for _ in range(height))
+
+    def chunk(tag, data):
+        body = tag + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+
+def upload(client, app_id, doc_type, data=None, filename="proof.png"):
+    payload = {"doc_type": doc_type,
+               "file": (io.BytesIO(png_bytes() if data is None else data), filename)}
+    return client.post(f"/api/applications/{app_id}/documents", data=payload,
+                       content_type="multipart/form-data")
+
+
+def upload_required(client, app_id):
+    """Upload both required documents (report card / Form 137 and barangay certificate)."""
+    for doc_type in ("gwa_proof", "residency_proof"):
+        response = upload(client, app_id, doc_type)
+        assert response.status_code == 201, response.get_json()
