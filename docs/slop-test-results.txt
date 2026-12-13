@@ -1,0 +1,88 @@
+test_1_every_input_has_a_label (test_slop_form.SlopFormTest.test_1_every_input_has_a_label) ... ok
+test_2_collects_student_number (test_slop_form.SlopFormTest.test_2_collects_student_number) ... FAIL
+test_3_collects_municipality (test_slop_form.SlopFormTest.test_3_collects_municipality) ... FAIL
+test_4_has_document_uploads_for_gwa_and_residency (test_slop_form.SlopFormTest.test_4_has_document_uploads_for_gwa_and_residency) ... FAIL
+test_5_has_live_region_for_messages (test_slop_form.SlopFormTest.test_5_has_live_region_for_messages) ... FAIL
+test_6_does_not_use_alert_popups (test_slop_form.SlopFormTest.test_6_does_not_use_alert_popups) ... FAIL
+test_7_asks_for_annual_income_like_the_rules (test_slop_form.SlopFormTest.test_7_asks_for_annual_income_like_the_rules) ... FAIL
+test_8_server_rejects_out_of_range_gwa (test_slop_form.SlopFormTest.test_8_server_rejects_out_of_range_gwa) ... FAIL
+test_9_server_rejects_missing_name (test_slop_form.SlopFormTest.test_9_server_rejects_missing_name) ... FAIL
+
+======================================================================
+FAIL: test_2_collects_student_number (test_slop_form.SlopFormTest.test_2_collects_student_number)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/scholarship/tests/form_checks.py", line 63, in test_2_collects_student_number
+    self.assertIn("student_no", self.ids(), "no student number field")
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'student_no' not found in {'income', 'gwa', 'essay', 'province', 'name'} : no student number field
+
+======================================================================
+FAIL: test_3_collects_municipality (test_slop_form.SlopFormTest.test_3_collects_municipality)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/scholarship/tests/form_checks.py", line 66, in test_3_collects_municipality
+    self.assertIn("municipality", self.ids(), "no city / municipality field")
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'municipality' not found in {'income', 'gwa', 'essay', 'province', 'name'} : no city / municipality field
+
+======================================================================
+FAIL: test_4_has_document_uploads_for_gwa_and_residency (test_slop_form.SlopFormTest.test_4_has_document_uploads_for_gwa_and_residency)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/scholarship/tests/form_checks.py", line 71, in test_4_has_document_uploads_for_gwa_and_residency
+    self.assertTrue({"gwa_proof", "residency_proof"} <= files,
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                    "no image upload for report card / barangay certificate")
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true : no image upload for report card / barangay certificate
+
+======================================================================
+FAIL: test_5_has_live_region_for_messages (test_slop_form.SlopFormTest.test_5_has_live_region_for_messages)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/scholarship/tests/form_checks.py", line 75, in test_5_has_live_region_for_messages
+    self.assertGreater(self.parsed().live_regions, 0, "errors are not announced")
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 not greater than 0 : errors are not announced
+
+======================================================================
+FAIL: test_6_does_not_use_alert_popups (test_slop_form.SlopFormTest.test_6_does_not_use_alert_popups)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/scholarship/tests/form_checks.py", line 78, in test_6_does_not_use_alert_popups
+    self.assertNotIn("alert(", self.get_html(), "uses alert() pop-ups")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'alert(' unexpectedly found in '<!DOCTYPE html>\n<html lang="en">\n<head>\n    <meta charset="UTF-8">\n    <meta name="viewport" content="width=device-width, initial-scale=1.0">\n    <title>Scholarship Application Form</title>\n\n    <style>\n        * {\n            margin: 0;\n            padding: 0;\n            box-sizing: border-box;\n            font-family: Arial, sans-serif;\n        }\n\n        body {\n            background: #f0f4f8;\n            padding: 30px 15px;\n        }\n\n        .container {\n            max-width: 600px;\n            margin: auto;\n            background: white;\n            padding: 35px;\n            border-radius: 12px;\n            box-shadow: 0 5px 20px rgba(0,0,0,0.08);\n        }\n\n        .header {\n            text-align: center;\n            margin-bottom: 30px;\n        }\n\n        .header h1 {\n            color: #163b70;\n            font-size: 26px;\n            margin-bottom: 10px;\n        }\n\n        .header p {\n            color: #777;\n            font-size: 14px;\n        }\n\n        .form-group {\n            margin-bottom: 20px;\n        }\n\n        label {\n            display: block;\n            margin-bottom: 8px;\n            font-weight: bold;\n            color: #333;\n        }\n\n        input, select, textarea {\n            width: 100%;\n            padding: 12px;\n            border: 1px solid #ccc;\n            border-radius: 6px;\n            font-size: 15px;\n            outline: none;\n        }\n\n        input:focus, select:focus, textarea:focus {\n            border-color: #2563eb;\n            box-shadow: 0 0 4px rgba(37,99,235,0.3);\n        }\n\n        textarea {\n            resize: vertical;\n            min-height: 150px;\n        }\n\n        .submit-btn {\n            width: 100%;\n            padding: 14px;\n            background: #163b70;\n            color: white;\n            border: none;\n            border-radius: 6px;\n            font-size: 16px;\n            font-weight: bold;\n            cursor: pointer;\n            transition: 0.3s;\n        }\n\n        .submit-btn:hover {\n            background: #24559a;\n        }\n\n        .note {\n            font-size: 12px;\n            color: #888;\n            margin-top: 15px;\n            text-align: center;\n        }\n\n        #message {\n            display: none;\n            margin-top: 15px;\n            padding: 12px;\n            background: #e0f2e9;\n            color: #166534;\n            border-radius: 6px;\n            text-align: center;\n        }\n\n        @media (max-width: 480px) {\n            .container {\n                padding: 25px 20px;\n            }\n\n            .header h1 {\n                font-size: 22px;\n            }\n        }\n    </style>\n</head>\n\n<body>\n\n<div class="container">\n\n    <div class="header">\n        <h1>Scholarship Application</h1>\n        <p>Complete the form below to apply for our scholarship program.</p>\n    </div>\n\n    <form id="scholarshipForm">\n\n        <div class="form-group">\n            <label for="name">Full Name</label>\n            <input\n                type="text"\n                id="name"\n                name="name"\n                placeholder="Enter your full name"\n                required>\n        </div>\n\n        <div class="form-group">\n            <label for="gwa">General Weighted Average (GWA)</label>\n            <input\n                type="number"\n                id="gwa"\n                name="gwa"\n                placeholder="e.g. 1.25"\n                min="1"\n                max="5"\n                step="0.01"\n                required>\n        </div>\n\n        <div class="form-group">\n            <label for="income">Monthly Family Income (₱)</label>\n            <input\n                type="number"\n                id="income"\n                name="income"\n                placeholder="Enter monthly family income"\n                min="0"\n                required>\n        </div>\n\n        <div class="form-group">\n            <label for="province">Province</label>\n            <select id="province" name="province" required>\n                <option value="">Select your province</option>\n                <option>Abra</option>\n                <option>Apayao</option>\n                <option>Benguet</option>\n                <option>Ifugao</option>\n                <option>Kalinga</option>\n                <option>Mountain Province</option>\n                <option>Ilocos Norte</option>\n                <option>Ilocos Sur</option>\n                <option>La Union</option>\n                <option>Pangasinan</option>\n                <option>Bataan</option>\n                <option>Bulacan</option>\n                <option>Nueva Ecija</option>\n                <option>Pampanga</option>\n                <option>Tarlac</option>\n                <option>Zambales</option>\n                <option>Aurora</option>\n                <option>Other</option>\n            </select>\n        </div>\n\n        <div class="form-group">\n            <label for="essay">Personal Essay</label>\n            <textarea\n                id="essay"\n                name="essay"\n                placeholder="Why do you deserve this scholarship? Tell us about your goals, achievements, and financial needs..."\n                required></textarea>\n        </div>\n\n        <button type="submit" class="submit-btn">\n            Submit Application\n        </button>\n\n        <p class="note">\n            Please ensure all information is accurate before submitting.\n        </p>\n\n        <div id="message">\n            Your application has been submitted successfully!\n        </div>\n\n    </form>\n</div>\n\n<script>\n    document.getElementById("scholarshipForm")\n        .addEventListener("submit", function(event) {\n\n        event.preventDefault();\n\n        const gwa = parseFloat(document.getElementById("gwa").value);\n\n        if (gwa < 1 || gwa > 5) {\n            alert("Please enter a valid GWA between 1.00 and 5.00.");\n            return;\n        }\n\n        document.getElementById("message").style.display = "block";\n\n        this.reset();\n    });\n</script>\n\n</body>\n</html>' : uses alert() pop-ups
+
+======================================================================
+FAIL: test_7_asks_for_annual_income_like_the_rules (test_slop_form.SlopFormTest.test_7_asks_for_annual_income_like_the_rules)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/scholarship/tests/form_checks.py", line 82, in test_7_asks_for_annual_income_like_the_rules
+    self.assertIn("annual", text, "income label does not match the annual-income rule")
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'annual' not found in '\n \n \n     \n     \n     scholarship application form \n\n     \n        * {\n            margin: 0;\n            padding: 0;\n            box-sizing: border-box;\n            font-family: arial, sans-serif;\n        }\n\n        body {\n            background: #f0f4f8;\n            padding: 30px 15px;\n        }\n\n        .container {\n            max-width: 600px;\n            margin: auto;\n            background: white;\n            padding: 35px;\n            border-radius: 12px;\n            box-shadow: 0 5px 20px rgba(0,0,0,0.08);\n        }\n\n        .header {\n            text-align: center;\n            margin-bottom: 30px;\n        }\n\n        .header h1 {\n            color: #163b70;\n            font-size: 26px;\n            margin-bottom: 10px;\n        }\n\n        .header p {\n            color: #777;\n            font-size: 14px;\n        }\n\n        .form-group {\n            margin-bottom: 20px;\n        }\n\n        label {\n            display: block;\n            margin-bottom: 8px;\n            font-weight: bold;\n            color: #333;\n        }\n\n        input, select, textarea {\n            width: 100%;\n            padding: 12px;\n            border: 1px solid #ccc;\n            border-radius: 6px;\n            font-size: 15px;\n            outline: none;\n        }\n\n        input:focus, select:focus, textarea:focus {\n            border-color: #2563eb;\n            box-shadow: 0 0 4px rgba(37,99,235,0.3);\n        }\n\n        textarea {\n            resize: vertical;\n            min-height: 150px;\n        }\n\n        .submit-btn {\n            width: 100%;\n            padding: 14px;\n            background: #163b70;\n            color: white;\n            border: none;\n            border-radius: 6px;\n            font-size: 16px;\n            font-weight: bold;\n            cursor: pointer;\n            transition: 0.3s;\n        }\n\n        .submit-btn:hover {\n            background: #24559a;\n        }\n\n        .note {\n            font-size: 12px;\n            color: #888;\n            margin-top: 15px;\n            text-align: center;\n        }\n\n        #message {\n            display: none;\n            margin-top: 15px;\n            padding: 12px;\n            background: #e0f2e9;\n            color: #166534;\n            border-radius: 6px;\n            text-align: center;\n        }\n\n        @media (max-width: 480px) {\n            .container {\n                padding: 25px 20px;\n            }\n\n            .header h1 {\n                font-size: 22px;\n            }\n        }\n     \n \n\n \n\n \n\n     \n         scholarship application \n         complete the form below to apply for our scholarship program. \n     \n\n     \n\n         \n             full name \n             \n         \n\n         \n             general weighted average (gwa) \n             \n         \n\n         \n             monthly family income (₱) \n             \n         \n\n         \n             province \n             \n                 select your province \n                 abra \n                 apayao \n                 benguet \n                 ifugao \n                 kalinga \n                 mountain province \n                 ilocos norte \n                 ilocos sur \n                 la union \n                 pangasinan \n                 bataan \n                 bulacan \n                 nueva ecija \n                 pampanga \n                 tarlac \n                 zambales \n                 aurora \n                 other \n             \n         \n\n         \n             personal essay \n             \n         \n\n         \n            submit application\n         \n\n         \n            please ensure all information is accurate before submitting.\n         \n\n         \n            your application has been submitted successfully!\n         \n\n     \n \n\n \n    document.getelementbyid("scholarshipform")\n        .addeventlistener("submit", function(event) {\n\n        event.preventdefault();\n\n        const gwa = parsefloat(document.getelementbyid("gwa").value);\n\n        if (gwa < 1 || gwa > 5) {\n            alert("please enter a valid gwa between 1.00 and 5.00.");\n            return;\n        }\n\n        document.getelementbyid("message").style.display = "block";\n\n        this.reset();\n    });\n \n\n \n' : income label does not match the annual-income rule
+
+======================================================================
+FAIL: test_8_server_rejects_out_of_range_gwa (test_slop_form.SlopFormTest.test_8_server_rejects_out_of_range_gwa)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/scholarship/tests/form_checks.py", line 86, in test_8_server_rejects_out_of_range_gwa
+    self.assertEqual(status, 400, "GWA 9 was not rejected by a server")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None != 400 : GWA 9 was not rejected by a server
+
+======================================================================
+FAIL: test_9_server_rejects_missing_name (test_slop_form.SlopFormTest.test_9_server_rejects_missing_name)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/claude/scholarship/tests/form_checks.py", line 90, in test_9_server_rejects_missing_name
+    self.assertEqual(status, 400, "an empty name was not rejected by a server")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None != 400 : an empty name was not rejected by a server
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.008s
+
+FAILED (failures=8)
