@@ -75,7 +75,7 @@ A centralized Python/Flask system that manages **multiple scholarship programs**
 | Production server | Gunicorn 22.0.0 |
 | Hosting | Render free web service |
 
-**Installed Python modules** (`pip freeze`, identical to `requirements.txt`, packaging):
+Installed Python modules (requirements.txt plus packaging, which is automatically installed as a dependency of Gunicorn):
 
 | Module | Version | Why |
 |---|---|---|
