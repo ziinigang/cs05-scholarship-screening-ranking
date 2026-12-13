@@ -75,7 +75,7 @@ A centralized Python/Flask system that manages **multiple scholarship programs**
 | Production server | Gunicorn 22.0.0 |
 | Hosting | Render free web service |
 
-**Installed Python modules** (`pip freeze`, identical to `requirements.txt`):
+**Installed Python modules** (`pip freeze`, identical to `requirements.txt`, packaging):
 
 | Module | Version | Why |
 |---|---|---|
@@ -93,6 +93,7 @@ A centralized Python/Flask system that manages **multiple scholarship programs**
 | idna | 3.21 | Used by requests |
 | python-dotenv | 1.2.4 | Loads `.env` |
 | gunicorn | 22.0.0 | Production server on Render |
+| packaging | 26.4 | Installed automatically as a gunicorn dependency |
 
 No new packages were needed for the scholarship, document and ranking features: image checks use file signatures, and the seed script writes its sample PNG images with the standard library (`zlib`, `struct`).
 
@@ -483,7 +484,7 @@ How this system meets each item of *ELEC4 Python Case Study Project: Requirement
 | 1.8 / 8 | Payments | Not applicable (no money collected) | Section 9 |
 | 1.9 / 9 | UI before/after, one feature before/after, comparison table, tests on both versions, Compare page | ✅ | Section 15, `/compare`, `ai-slop/` |
 | 1.10 / 11 | Architecture page in the system and `docs/architecture.html`, legend, layers, deployment, pipeline, 2+ flows, not-built note, light/dark, phone | ✅ | `/architecture`, `docs/architecture.html` |
-| 3 | `data/raw/` sample CSV with 20+ rows, `data/processed/` output | ✅ | `data/raw/applications_sample.csv` (44 rows), `data/processed/last_run_report.csv` |
+| 3 | `data/raw/` sample CSV with 20+ rows, `data/processed/` output | ✅ | `data/raw/applications_sample.csv` (44 rows), `data/processed/last_run_report.csv` (created when the pipeline runs) |
 | 3 | `.env.example`, `.gitignore`, no secrets | ✅ | Section 11 |
 | 1.11 / 12 | Every member a contributor with real commits, feature branches, PRs | ✅ | Feature branches and pull requests #1 to #8; see section 17 and the repository's Contributors page
 | 13 | README with all 17 sections in order | ✅ | This file |
