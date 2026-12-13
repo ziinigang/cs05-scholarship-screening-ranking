@@ -456,7 +456,7 @@ The group reviewed, ran and tested every AI-generated change, and every member c
 
 | Name | GitHub | Contributions |
 |---|---|---|
-| Danica Aballe Cabuay | [@danieclarence](https://github.com/danieclarence) | Database development, seed data, deployment configuration, architecture documentation, and Render deployment fix (PR #4 and PR #5) |
+| Danica Aballe Cabuay | [@danieclarence](https://github.com/danieclarence) | Render deployment and configuration, system architecture documentation, deployment testing and verification, and README requirements checklist updates. |
 | Joseph Jr. Ramos Molina | [@jooo-zip](https://github.com/jooo-zip) | Pipeline development, scoring system, automated tests, and Mermaid pipeline diagram |
 | Zheena Collene Velarde Molano | [@ziinigang](https://github.com/ziinigang) | GitHub repository creation, API development, login functionality, front-end development, external API integration, AI slop comparison, and AI usage documentation |
 
