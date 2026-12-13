@@ -467,7 +467,7 @@ How this system meets each item of *ELEC4 Python Case Study Project: Requirement
 
 | Guide section | Requirement | Status | Where |
 |---|---|---|---|
-| 1.1 | Working deployed system, 20+ users per role, 20+ records per main table | ✅ (redeploy after merging) | Section 14; seed counts in section 12 |
+| 1.1 | Working deployed system, 20+ users per role, 20+ records per main table | ✅ | Section 14; seed counts in section 12 |
 | 1.2 / 3 | Local run: venv, `pip install`, `pip list`, tests, Flask server | ✅ | Section 10 |
 | 1.3 / 4 | `python -m unittest discover -s tests -v` passes | ✅ 128 tests | Section 13 |
 | 4 | Each stage: positive, negative and boundary tests | ✅ | `tests/test_pipeline.py` (`TestStageEdgeCases`) |
@@ -485,8 +485,6 @@ How this system meets each item of *ELEC4 Python Case Study Project: Requirement
 | 1.10 / 11 | Architecture page in the system and `docs/architecture.html`, legend, layers, deployment, pipeline, 2+ flows, not-built note, light/dark, phone | ✅ | `/architecture`, `docs/architecture.html` |
 | 3 | `data/raw/` sample CSV with 20+ rows, `data/processed/` output | ✅ | `data/raw/applications_sample.csv` (44 rows), `data/processed/last_run_report.csv` |
 | 3 | `.env.example`, `.gitignore`, no secrets | ✅ | Section 11 |
-| 1.11 / 12 | Every member a contributor with real commits, feature branches, PRs | ⚠️ Team action | Each member commits their own part from their own GitHub account (see note below) |
+| 1.11 / 12 | Every member a contributor with real commits, feature branches, PRs | ✅ | Feature branches and pull requests #1 to #8; see section 17 and the repository's Contributors page
 | 13 | README with all 17 sections in order | ✅ | This file |
 | 14 | Deployed, start command, env vars, free-tier notes | ✅ | Section 14 |
-
-> **Note for the team (section 12 of the guide):** GitHub only credits commits made from each member's own account. Split this update into feature branches (for example `feat/scholarship-programs`, `feat/document-uploads`, `feat/ui-redesign`, `test/coverage`, `docs/readme`), have each member commit and open the pull request for the part they will present, and review each other's pull requests before merging.
