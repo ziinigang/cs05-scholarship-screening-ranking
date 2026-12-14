@@ -1,5 +1,6 @@
 """Flask app factory. Run: flask --app app run --debug"""
 import os
+import tempfile
 
 from dotenv import load_dotenv
 
@@ -28,9 +29,10 @@ def create_app(db_path=None, auto_seed=True):
     empty = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
     conn.close()
 
-    if auto_seed and empty:  # Render's free plan has no permanent disk
+    if auto_seed and empty:
         from scripts.seed import seed
-        seed(app.config["DB_PATH"])
+        with tempfile.TemporaryDirectory() as tmp:
+            seed(app.config["DB_PATH"], os.path.join(tmp, "sample.csv"), only_if_empty=True)
 
     # Values the templates read (document checklist) come from config, not copied into HTML.
     app.jinja_env.globals.update(POLICY_VERSION=config.POLICY_VERSION,
