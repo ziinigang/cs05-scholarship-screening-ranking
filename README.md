@@ -8,9 +8,11 @@
 
 A centralized Python/Flask system that manages **multiple scholarship programs**: coordinators publish programs with their own slots and rules, applicants apply and upload **document evidence**, a five-stage pipeline **ranks applicants automatically** inside each program, the committee decides within the **available slots**, and applicants **track their status** from Pending to a final decision.
 
-- **Live URL:** https://cs05-scholarship-screening-ranking.onrender.com
+- [Existing project URL](https://cs05-scholarship-screening-ranking.onrender.com) · Deployment of this revision has not been tested or performed.
 - **Repository:** https://github.com/ziinigang/cs05-scholarship-screening-ranking
 - **Architecture page:** `/architecture` on the live site, and [`docs/architecture.html`](docs/architecture.html) in this repository
+
+**Post-presentation branch** · [Implementation report, walkthroughs, limitations and review steps](docs/post-presentation-revisions.md). Use fictional records only. Screenshots in this README are from the original presentation.
 
 ![Landing page](docs/screenshots/landing.png)
 
@@ -30,9 +32,9 @@ A centralized Python/Flask system that manages **multiple scholarship programs**
 
 | Role | What they do |
 |---|---|
-| Applicant | Registers, browses programs, applies to one or more, uploads documents, tracks status, reads notifications |
-| Committee member | Reviews each program's ranking and documents; approves, rejects, holds or waitlists |
-| Coordinator (administrator) | Creates and manages programs and slots, runs the pipeline, sends notifications |
+| Applicant | Reviews the draft policies, registers, verifies email, browses by location and funding, applies, uploads documents and reads results |
+| Committee member | Reviews rankings and documents, approves within slot and public award limits, rejects, holds or waitlists |
+| Coordinator (administrator) | Confirms funding and coverage, manages slots, runs the pipeline and sends notices |
 
 ## 3. Features (Z)
 
@@ -41,15 +43,24 @@ A centralized Python/Flask system that manages **multiple scholarship programs**
 | # | Feature | Where |
 |---|---|---|
 | 1 | **Multiple scholarship management.** Coordinators add, edit, close/reopen and delete programs. Each has a sponsor, slots, deadline, maximum GWA, income ceiling and residency target. Status is computed live: **Available**, **Full Slots** or **Closed** (closed by the coordinator or past the deadline). | `/manage-scholarships`, `/scholarships`, `routes/scholarship_routes.py`, `models/scholarship.py` |
-| 2 | **Applicant registration and application.** One account can apply to every Available program; the form checks every field in the browser and again on the server. | `/register`, `/apply`, `routes/application_routes.py` |
+| 2 | **Applicant registration and application.** New accounts must acknowledge the Privacy Notice and agree to the Terms. An applicant must verify their email to submit a new application. | `/register`, `/apply`, `routes/application_routes.py` |
 | 3 | **Scholarship requirements as image evidence.** GWA: Grade 12 report card or Form 137 (**required**). Residency: barangay certificate of residency (**required**). Family income: annual amount entered in the application form (required); no supporting image upload required.| `services/documents.py`, `routes/document_routes.py` |
 | 4 | **Automated ranking.** Weighted score (GWA 50%, family income 35%, residency 15%) using **each program's own** GWA limit, income ceiling and target province; ranked inside each program; ties go to lower income, then the earlier application. Online applications without both required documents stay Pending. | `pipeline/`, `models/criteria.py` |
 | 5 | **Application status monitoring.** Every application shows one of **Pending, Under Review, Approved, Rejected, Waitlisted** with a four-step timeline, document checklist and score breakdown. | `/applicant-dashboard`, `models/status.py` |
 | + | **Slot monitoring.** Approvals are refused (409) when a program's slots are full; the committee waitlists instead. Rankings mark each applicant as *Within slots* or *Waitlist zone*. | `routes/evaluation_routes.py` |
 | + | Committee dashboard per program with document viewer, score distribution chart, filters and **CSV export**. | `/dashboard`, `GET /api/rankings/export` |
-| + | In-system notifications with an email copy through Resend (simulated without a key). | `/notifications` |
+| + | In-system notices survive email failures. Verified recipients can get a minimal result email via Resend. | `/notifications`, `services/email.py` |
+| + | Search by availability, public or private funding and geographic coverage. Clear filters restores the full list. | `/scholarships` |
+| + | Versioned registration agreement, time-limited email confirmation and rate-limited resend. | `/privacy`, `/terms`, `/verify-email`, `services/verification.py` |
 | + | Pipeline page (Mermaid diagram + last run per stage), audit trail, architecture page, AI slop comparison page. | `/pipeline`, `/audit-trail`, `/architecture`, `/compare` |
 | + | Redesigned UI: forest green and gold, light and dark mode, self-hosted fonts, works on phones. | `static/css/style.css` |
+
+### Award and location rules
+
+- A province search includes its city and municipality programs, province-wide programs and nationwide programs. Selecting a town narrows local matches while keeping wider coverage. Nationwide only excludes local programs. Unspecified coverage appears when location is unrestricted. PSGC gives coordinators province suggestions. Town names come from configured programs.
+- Coverage does not affect eligibility or residency points. The scoring field remains `target_province`.
+- A student may apply to several public programs. Only the latest **Approve** decision for each application counts. Pending, Hold, Reject and Waitlist consume no award or slot. One current public award and multiple private awards can coexist, subject to program rules.
+- The committee approval transaction checks the registered account or the trimmed, case-insensitive student number, including paper CSV records. It excludes the same application. Unknown funding requires coordinator review before approval or when a matching existing award could be public. This check covers only records in this database. A rank or slot conflict never creates a decision automatically.
 
 ### Screenshots
 
@@ -67,11 +78,11 @@ A centralized Python/Flask system that manages **multiple scholarship programs**
 
 | Part | Choice |
 |---|---|
-| Language and runtime | Python 3.11 or newer (tests pass on Python 3.11 and 3.13) |
+| Language and runtime | Python 3.11 or newer (revision tests ran on 3.14.7) |
 | Framework | Flask 3.1.3 (blueprints, Jinja templates, sessions) |
-| Database | SQLite (schema version 2, `PRAGMA user_version`) |
+| Database | SQLite (schema version 6, `PRAGMA user_version`) |
 | Frontend | HTML, CSS, vanilla JavaScript; Mermaid 10 from jsDelivr on the Pipeline page; Plus Jakarta Sans and Fraunces fonts, self-hosted in `static/fonts` (SIL Open Font License) |
-| Testing | `unittest` and `unittest.mock` (131 tests) |
+| Testing | `unittest` and `unittest.mock` (164 tests) |
 | Production server | Gunicorn 22.0.0 |
 | Hosting | Render free web service |
 
@@ -99,19 +110,21 @@ No new packages were needed for the scholarship, document and ranking features: 
 
 ## 5. System architecture (D)
 
-Open `/architecture` on the live site or [`docs/architecture.html`](docs/architecture.html) (a self-contained copy made with `python -m scripts.export_architecture`). It shows the status legend, the six layers with their connectors, the build and deployment pipeline, the processing pipeline, four runtime flows and what is not built yet.
+Open `/architecture` locally or [`docs/architecture.html`](docs/architecture.html) (a self-contained copy made with `python -m scripts.export_architecture`). It shows the status legend, the six layers with their connectors, the build and deployment pipeline, the processing pipeline, four runtime flows and what is not built yet.
 
 ```mermaid
 flowchart TB
   U[Users: Applicant · Committee · Coordinator] -->|HTTPS| H[Render web service · gunicorn]
   H --> FE[Frontend: Jinja pages + JavaScript]
   FE -->|JSON / multipart /api| BE[Flask blueprints: auth, scholarships, applications, documents, evaluations, pipeline]
-  BE --> SV[services: psgc, documents, email]
+  BE --> SV[services: psgc, documents, verification, email]
   BE --> PL[pipeline: Acquire → Validate → Clean → Process → Store]
   BE -->|SQL with ? placeholders| DB[(SQLite: users, scholarships, applications, documents, evaluations, notifications, audit_log, pipeline_runs)]
-  BE --> FS[[data/uploads images]]
+  BE --> FS[[uploads beside the database]]
+  SV -->|single-use digest and expiry| DB
+  BE -->|award checks and notification outcomes| DB
   SV -->|HTTPS, 5 s timeout, 24 h cache| PSGC[PSGC provinces API]
-  SV -->|HTTPS, 8 s timeout| RS[Resend email API · simulated without key]
+  SV -->|HTTPS, 8 s timeout| RS[Resend · verification and decisions]
 ```
 
 ![Architecture page](docs/screenshots/architecture.png)
@@ -145,7 +158,7 @@ Run it from the command line with `python -m pipeline.run`, or press **Run now**
 
 **Eligibility** (per program, defaults in `config.py`): GWA at or better than the program's maximum (default 2.00), annual family income at or below the program's ceiling (default PHP 250,000), and both required documents uploaded for online applications.
 
-**Tie-breaking:** higher score first, then lower family income, then the earlier input order.
+**Tie-breaking** uses higher score first, then lower family income, then the earlier input order. An optional essay value is validated if provided and never affects the score or rank.
 
 ## 7. Course topics map (J)
 
@@ -176,28 +189,30 @@ All request and response bodies are JSON (document upload and pipeline run are `
 { "error": "GWA must be 1.00 to 5.00" }
 ```
 
-Status codes used: 200, 201, 204, 302 (pages), 400, 401, 403, 404, 409, 413, 500, 503.
+Status codes used: 200, 201, 204, 302 (pages), 400, 401, 403, 404, 409, 413, 429, 500, 503.
 **Roles:** P = public, A = applicant, M = committee member, C = coordinator, Any = any signed-in user.
 
 | Method | Path | Description | Request body | Sample response | Role |
 |---|---|---|---|---|---|
-| POST | `/api/auth/register` | Create an applicant account and sign in | `name, email, password` | `201 {"id":61,"name":"Ana Cruz","role":"applicant",...}` | P |
+| POST | `/api/auth/register` | Create account, sign in and request confirmation | `name, email, password, policy_accepted: true` plus current `policy_version` from the form | `201 {"email_verified":false,"verification":{"mode":"simulated"},...}` | P |
+| POST | `/api/auth/verify-email` | Consume one unexpired link without changing login | JSON `token` | `200` or `400` for invalid, expired or used | P |
+| POST | `/api/auth/resend-verification` | Rotate link for own unverified account | – | `200 {"mode":"accepted"}`, `409` or `429` with Retry-After | A |
 | POST | `/api/auth/login` | Sign in | `email, password` | `200 {"id":21,"name":"Hannah Ramos","role":"committee",...}` | P |
 | POST | `/api/auth/logout` | Sign out | – | `204` | Any |
-| GET | `/api/auth/me` | Current user | – | `200 {"id":21,"role":"committee",...}` / `401` | Any |
+| GET | `/api/auth/me` | Current user and `email_verified` | – | `200 {"id":21,"role":"committee",...}` / `401` | Any |
 | GET | `/api/stats` | Totals for the landing page | – | `{"scholarships":20,"available":16,"total_slots":198,...}` | P |
-| GET | `/api/scholarships` | All programs with live status; `?status=Available\|Full Slots\|Closed`, `?q=` | – | `{"scholarships":[{"id":1,"status":"Available","slots":12,"approved":6,...}]}` | P |
-| GET | `/api/scholarships/:id` | One program | – | `{"id":1,"title":"Provincial Government Merit Scholarship",...}` / `404` | P |
-| POST | `/api/scholarships` | Create a program | `title, sponsor, slots, max_gwa, income_ceiling, target_province, deadline, state, description` | `201 {"id":21,"status":"Available",...}` / `400` | C |
-| PUT | `/api/scholarships/:id` | Edit, close or reopen a program | same as POST | `200 {...}` / `409` if slots < approved | C |
+| GET | `/api/scholarships` | Combine `q`, `status`, `funding_type`, `province`, `municipality` or choose `coverage=nationwide` | – | `{"scholarships":[{"id":1,"status":"Available","slots":12,"approved":6,...}]}` | P |
+| GET | `/api/scholarships/:id` | Program with coverage fields, `funding_type` and slot counts | – | `{"id":1,"title":"Provincial Government Merit Scholarship",...}` / `404` | P |
+| POST | `/api/scholarships` | Create a program | `title, sponsor, slots, funding_type, coverage, coverage_province, coverage_municipality, max_gwa, income_ceiling, target_province, deadline, state, description` | `201 {"id":21,"status":"Available",...}` / `400` | C |
+| PUT | `/api/scholarships/:id` | Edit, close or reopen a program | same as POST | `200 {...}` / `409` if slots < approved or reclassification conflicts | C |
 | DELETE | `/api/scholarships/:id` | Delete a program without applications | – | `204` / `409` | C |
 | GET | `/api/psgc/provinces` | Province list from PSGC (cached) | – | `{"provinces":["Abra",...]}` / `503` | Any |
 | GET | `/api/document-types` | Document checklist | – | `{"document_types":[{"doc_type":"gwa_proof","required":true,...}]}` | P |
-| POST | `/api/applications` | Apply to a program | `scholarship_id, student_no, name, gwa, income, province, municipality, essay_score` | `201 {"id":44,"status":"pending","tracking_status":"Pending"}` / `400` / `404` / `409` | A |
+| POST | `/api/applications` | Apply after verification (403 otherwise) | `scholarship_id, student_no, name, gwa, income, province, municipality, essay_score (optional)` | `201 {"id":44,"status":"pending","tracking_status":"Pending"}` / `400` / `404` / `409` | A |
 | GET | `/api/my-applications` | All my applications with status, documents, breakdown | – | `{"applications":[{"tracking_status":"Under Review","documents_missing":[],...}]}` | A |
 | GET | `/api/my-application` | My latest application | – | `{...}` / `404` | A |
 | PUT | `/api/applications/:id` | Edit my pending application | same as POST | `200 {"id":44,"status":"pending"}` / `409` | A |
-| DELETE | `/api/applications/:id` | Withdraw (own) or delete | – | `204` / `403` | A (own), C |
+| DELETE | `/api/applications/:id` | Withdraw own pending application or coordinator deletion | – | `204` / `403` / `409` | A (own), C |
 | GET | `/api/applications` | List; `?status=`, `?scholarship_id=` | – | `{"applications":[{...,"tracking_status":"Approved"}]}` | M, C |
 | GET | `/api/applications/:id` | One application | – | `{...}` / `404` | M, C |
 | POST | `/api/applications/:id/documents` | Upload or replace an image | multipart: `doc_type, file` | `201 {"id":48,"label":"Grade 12 report card or Form 137","size":"1.2 KB","url":"/api/documents/48/file"}` / `400` / `409` | A (own) |
@@ -206,35 +221,29 @@ Status codes used: 200, 201, 204, 302 (pages), 400, 401, 403, 404, 409, 413, 500
 | DELETE | `/api/documents/:id` | Remove an image while pending | – | `204` / `409` | A (own) |
 | GET | `/api/rankings` | Ranked eligible applicants; `?scholarship_id=` adds the program and slot zones | – | see below | M, C |
 | GET | `/api/rankings/export` | CSV report of a ranking | – | `text/csv` file | M, C |
-| POST | `/api/evaluations` | Record a decision (slot limits enforced) | `application_id, decision (approve\|reject\|hold\|waitlist), remarks` | `201 {"decision":"waitlist","tracking_status":"Waitlisted"}` / `409` | M |
+| POST | `/api/evaluations` | Committee decision with slot and public award checks | `application_id, decision (approve\|reject\|hold\|waitlist), remarks` | `201 {"decision":"waitlist","tracking_status":"Waitlisted"}` / `409` | M |
 | GET | `/api/evaluations` | Recent decisions | – | `{"evaluations":[...]}` | M, C |
 | GET | `/api/audit-log` | Audit trail | – | `{"audit_logs":[{"action":"evaluation",...}]}` | M, C |
-| POST | `/api/applications/:id/notify` | In-system notice + email copy | – | `201 {"already_notified":false,"email":{"mode":"simulated"}}` | C |
+| POST | `/api/applications/:id/notify` | In-system notice plus conditional email | – | `201 {"already_notified":false,"email":{"mode":"simulated"}}` or `200` for duplicates | C |
 | GET | `/api/my-notifications` | My notifications | – | `{"notifications":[{"title":"...: Approved","is_read":0}]}` | A |
 | POST | `/api/my-notifications/:id/read` | Mark as read | – | `200` / `404` | A |
 | POST | `/api/pipeline/run` | Re-screen and re-rank; optional CSV | multipart: `file`, `scholarship_id` | `{"run_id":"run-20261211-134308-ba37","stages":[...],"rejected":[...]}` | C |
 | GET | `/api/pipeline/runs` | Last run per stage | – | `{"run_id":"...","stages":[{"stage":"Acquire","status":"done",...}]}` | M, C |
 | GET | `/api/health` | Health check | – | `{"status":"ok"}` | P |
 
-**Sample: `GET /api/rankings?scholarship_id=1`** (first item, signed in as `committee01`):
+Funding is required on create and edit (`public` or `private`). Coverage is `unspecified`, `nationwide`, `province` or `municipality`. Supply the corresponding coverage names for local programs. A municipality search requires a province. Nationwide only cannot be combined with location names. Status accepts Available, Full Slots and Closed. Invalid combinations return 400. Example [local query](http://127.0.0.1:5050/api/scholarships?province=Pangasinan&municipality=Lingayen&funding_type=public&status=Available).
+
+**Sample ranking** from `GET /api/rankings?scholarship_id=1` (selected fields from the first item). The total uses unrounded inputs. Displayed components are rounded separately.
 
 ```json
 {
   "id": 40, "scholarship_id": 1, "rank": 1, "student_no": "2026-0040",
- "name": "Miguel Villanueva", "gwa": 1.57, "income": 180000.0, "score": 67.68,
+  "funding_type": "public", "gwa": 1.57, "income": 180000.0, "score": 67.67,
   "decision": "approve", "tracking_status": "Approved", "slot_zone": "Within slots",
   "score_breakdown": {
-  "gwa": {
-    "points": 42.88,
-    "out_of": 50.0
-  },
-  "income": {
-    "points": 9.8,
-    "out_of": 35.0
-  },
-  "residency": {
-    "points": 15.0,
-    "out_of": 15.0
+    "gwa": {"points": 42.88, "out_of": 50.0},
+    "income": {"points": 9.8, "out_of": 35.0},
+    "residency": {"points": 15.0, "out_of": 15.0}
   }
 }
 ```
@@ -246,7 +255,8 @@ Status codes used: 200, 201, 204, 302 (pages), 400, 401, 403, 404, 409, 413, 500
   "id": 1, "title": "Provincial Government Merit Scholarship", "sponsor": "Provincial Government",
   "slots": 12, "approved": 6, "remaining_slots": 6, "applicants": 18, "status": "Available",
   "state": "open", "max_gwa": 1.75, "income_ceiling": 250000.0, "target_province": "Pangasinan",
-  "deadline": "2027-02-04"
+  "coverage": "province", "coverage_province": "Pangasinan", "coverage_municipality": "",
+  "funding_type": "public"
 }
 ```
 
@@ -255,7 +265,7 @@ Status codes used: 200, 201, 204, 302 (pages), 400, 401, 403, 404, 409, 413, 500
 | API | Link | Used for | Key | Failure handling |
 |---|---|---|---|---|
 | PSGC (Philippine Standard Geographic Code) | https://psgc.gitlab.io/api/ | Province dropdown and residency check | No | 5 s timeout, `raise_for_status()`, 24-hour cache; when it is down the form switches to a typed province and the application is still accepted |
-| Resend | https://resend.com/docs | Email copy of committee decisions | Optional (`EMAIL_API_KEY` in `.env`) | 8 s timeout; **simulated** when the key is empty; an email failure never blocks the in-system notification |
+| Resend | https://resend.com/docs | Account confirmation and committee decisions | Key, verified sender and application origin in section 11 | 8 s timeout. Missing configuration simulates without sending. A provider ID records acceptance. Confirm delivery separately |
 
 Both are called only from the backend (`services/psgc.py`, `services/email.py`) and are replaced with `unittest.mock.patch` in tests.
 
@@ -280,14 +290,12 @@ Activate the virtual environment:
 ```bash
 pip install -r requirements.txt
 pip list                                   # confirm the installed modules (section 4)
-copy .env.example .env                     # macOS/Linux: cp .env.example .env
-python -m unittest discover -s tests -v    # all 131 tests must pass
-python -m scripts.seed                     # sample data (also runs automatically on an empty database)
-python -m pipeline.run                     # run the pipeline from the command line
-python -m flask --app app run --debug --port 5050
+# For first-time setup only, copy .env.example to .env if .env does not exist
+python -m unittest discover -s tests -v    # all 164 tests must pass
+python -m flask --app app run --port 5050
 ```
 
-Open http://127.0.0.1:5050. Production start command: `gunicorn wsgi:app`.
+Before starting Flask, set a unique `SECRET_KEY`, check `DATABASE_PATH` and use a new, isolated folder for a demo. Open http://127.0.0.1:5050. Never point tests or demo resets at institutional data.
 
 Optional: `python -m scripts.export_architecture` rewrites `docs/architecture.html`; `python -m unittest discover -s ai-slop -p "test_*.py" -v` runs the form checks against the slop version (section 15).
 
@@ -297,18 +305,22 @@ Optional: `python -m scripts.export_architecture` rewrites `docs/architecture.ht
 |---|---|---|
 | `SECRET_KEY` | Signs the session cookie | `change-me` |
 | `DATABASE_PATH` | SQLite file; uploaded images go to an `uploads/` folder next to it | `data/app.db` |
-| `EMAIL_API_KEY` | Resend API key; empty = simulated email | *(blank)* |
-| `EMAIL_FROM` | Sender address for emails | `onboarding@resend.dev` |
+| `EMAIL_API_KEY` | Resend sending credential, kept server-side | *(blank)* |
+| `EMAIL_FROM` | Bare address on a domain authorized in Resend | *(blank)* |
+| `APP_BASE_URL` | Canonical HTTPS origin without a path. For the local command in section 10 use `http://127.0.0.1:5050` | `http://127.0.0.1:5000` |
+| `PRIVACY_CONTACT` | Owner-confirmed privacy contact displayed in the draft | *(blank)* |
 
-`.env` is ignored by Git; never commit real keys.
+Keep secrets out of Git, logs and screenshots. For an authorized test, [verify the sending domain in Resend](https://resend.com/docs/dashboard/domains/introduction) and set all three mail variables. Leave click tracking off for verification links. Missing configuration, the Resend sandbox sender or a fictional `@scholar.test` recipient gives `simulated`. No email is sent in this mode. A newly registered user needs a working inbox to apply. For an offline demonstration use the fresh sample applicants.
+
+A successful [send request](https://resend.com/docs/api-reference/emails/send-email) with a message ID means `accepted`. Check [Resend delivery events](https://resend.com/docs/webhooks/event-types) for acceptance by the receiving server and confirm actual receipt in the controlled inbox. The app does not consume delivery webhooks. See [mail testing and failure modes](docs/post-presentation-revisions.md#revision-4--email-verification-and-notices).
 
 ## 12. Database setup and sample data (D)
 
-Schema: `db.py` (version 2). Older databases are upgraded in place by `init_db`, which rebuilds changed tables and keeps their rows.
+Schema version **6** lives in `db.py`. Back up SQLite, uploads and reports together while writers are stopped. Rehearse on an isolated copy. Startup calls `init_db`. The original pre-v2 upgrade runs only for older schemas. Versions 3–6 add columns without rebuilding v2 tables. Existing policy and verification dates remain null. Unspecified coverage is independent of the target province. Only explicit matching original funding descriptions and sponsors are classified automatically. See the [migration checklist](docs/post-presentation-revisions.md#database-and-migration).
 
 ```mermaid
 erDiagram
-  users ||--o{ applications : "submits"
+  users |o--o{ applications : "submits"
   scholarships ||--o{ applications : "receives"
   applications ||--o{ documents : "has"
   applications ||--o{ evaluations : "decided by"
@@ -316,8 +328,37 @@ erDiagram
   applications ||--o{ notifications : "about"
   users ||--o{ notifications : "receives"
   users ||--o{ audit_log : "performs"
+  evaluations |o--o{ notifications : "source decision"
+  users {
+    int id PK
+    text email UK
+    text role
+    text password_hash
+    text policy_accepted_at
+    text policy_version
+    text email_verified_at
+    text verification_token_hash
+    int verification_expires_at
+    int verification_sent_at
+    int verification_window_at
+    int verification_count
+  }
+  notifications {
+    int id PK
+    int user_id FK
+    int application_id FK
+    int evaluation_id FK
+    text email_status
+    text email_provider_id
+    text decision
+    int is_read
+  }
   scholarships {
     int id PK
+    text funding_type "public | private | null"
+    text coverage
+    text coverage_province
+    text coverage_municipality
     text title
     text sponsor
     int slots
@@ -354,9 +395,9 @@ erDiagram
   }
 ```
 
-Other tables: `users` (role: applicant, committee, coordinator; hashed passwords), `notifications`, `audit_log`, `pipeline_runs`, and the view `latest_decisions`.
+The diagram shows selected fields. `audit_log` stores staff actions, `pipeline_runs` stores stage metrics, and the `latest_decisions` view reads the last evaluation for each application.
 
-Seed with `python -m scripts.seed` (safe to run again). The app also seeds itself when the database is empty, which happens after every restart on Render's free plan.
+**Do not run `python -m scripts.seed` on an existing database.** That explicit command resets records and sample files. Automatic startup checks all eight tables before inserting demo data. Only freshly seeded fictional applicants are marked verified. Previously seeded addresses cannot receive mail. Use a new demo folder to try the following accounts without losing existing data.
 
 | Item | Count |
 |---|---:|
@@ -390,7 +431,7 @@ Password for all: `Test@1234` (test data only).
 python -m unittest discover -s tests -v
 ```
 
-**Result: 131 tests, all passing.** Saved output: [`docs/test-results.txt`](docs/test-results.txt) (`2> docs/test-results.txt`).
+**164 passed, 0 failures, 0 errors, 0 skipped** on Windows and Python 3.14.7. The [revision test record](docs/revision-test-results.txt) lists each case. The original [presentation output](docs/test-results.txt) and screenshot are historical. Resend and PSGC were mocked.
 
 | Test file | Covers |
 |---|---|
@@ -400,8 +441,11 @@ python -m unittest discover -s tests -v
 | `test_documents.py` | Image signature checks, size limit boundary, `DocumentError`, upload/replace/delete, privacy (other applicants get 404), staff view, missing documents keep an application Pending, locked after screening |
 | `test_status_and_slots.py` | The five tracking statuses, slot limit (409), waitlist, CSV export, applicant monitoring, email failure path, page guards and 404 pages |
 | `test_api.py`, `test_auth_applicant_api.py` | Auth, roles, applicant workflow, evaluations rules, notifications, pipeline endpoints |
-| `test_services.py` | PSGC and Resend with mocked network: success, timeout, bad payload, simulated and live email |
+| `test_services.py` | PSGC and Resend with mocked network: success, timeout, bad payload, simulation and mocked provider responses |
 | `test_db_seed.py` | 20+ users per role, 20+ rows per main table, hashed passwords, repeat seeding, unique constraint |
+| `test_coverage.py`, `test_awards.py` | Combined location and funding filters, classification, CSV identity, concurrency, slot and public approval limits |
+| `test_privacy.py`, `test_verification.py` | Versioned agreement, legacy login, token expiry and rotation, throttling, verification gate, email outcomes and duplicates |
+| `test_revisions.py` | Fresh schema, repeated populated v2 upgrades, CSV-only startup, end-to-end application, score, CSV export and notification |
 | `test_form_quality.py` | The nine shared form checks against the engineered form (section 15) |
 
 ![Test results](docs/screenshots/test-results.png)
@@ -409,8 +453,9 @@ python -m unittest discover -s tests -v
 ## 14. Deployment (D)
 
 - **Platform:** Render free web service, configured by `render.yaml`.
-- **Steps:** connect the GitHub repository on Render → Blueprint uses `render.yaml` → build `pip install -r requirements.txt` → start `gunicorn wsgi:app` → set `EMAIL_API_KEY` in the dashboard if live email is wanted.
-- **Live URL:** https://cs05-scholarship-screening-ranking.onrender.com
+- After separate approval, use the `render.yaml` Blueprint with build command `pip install -r requirements.txt` and start command `gunicorn wsgi:app`. Keep a stable private `SECRET_KEY`. Set `DATABASE_PATH` on storage that persists with its uploads and reports. Configure `EMAIL_API_KEY`, `EMAIL_FROM`, `APP_BASE_URL` (the public HTTPS origin), and the institution-approved `PRIVACY_CONTACT` manually in Render. Check `/api/health` and the controlled mail workflow after any authorized rollout.
+- [Render free services](https://render.com/docs/free) have ephemeral local storage. Use fictional data only. Persistent storage, approved policies, restricted staff provisioning and removal of shared demo credentials are prerequisites for real records.
+- [Existing project URL](https://cs05-scholarship-screening-ranking.onrender.com) · Deployment of this revision has not been tested or performed.
 
 **Free-tier limits we ran into**
 
@@ -441,7 +486,7 @@ The unreviewed one-prompt version is kept in [`ai-slop/`](ai-slop/) (never deplo
 | Accessibility | Labels only; no live region | Labels, `role="alert"` messages, visible focus ring, keyboard-usable tabs and dialogs, light and dark mode |
 | Responsiveness | Single centered column | Grid layouts, off-canvas sidebar, tested at 390 px |
 | Performance | Nothing cached | PSGC cached 24 h; indexes on applications, evaluations, notifications; self-hosted fonts |
-| Tests | None | 131 unittest cases; external calls mocked |
+| Tests | None | 164 unittest cases; external calls mocked |
 | Documentation | None | This README, architecture page, pipeline diagram |
 
 **Proof with tests.** `tests/form_checks.py` holds nine checks (labels, student number, municipality, image uploads for GWA and residency, live region, no `alert()`, annual income wording, server rejects GWA 9, server rejects an empty name). The same class runs against both versions:
@@ -459,7 +504,7 @@ The group used **ChatGPT** and **Claude** as assistants:
 - **Claude:** the multiple-scholarship redesign (scholarship management, document uploads, per-program ranking and slot limits, status tracking), the forest green and gold UI redesign, new unit tests, the form-quality comparison tests, screenshots and this README update.
 - **AI slop sample:** the `ai-slop/` form was generated from a single short prompt and kept unreviewed on purpose.
 
-The group reviewed, ran and tested every AI-generated change, and every member can explain the final code. The group takes full responsibility for the submitted work.
+- **Codex** assisted with the four post-presentation revisions, migration checks, automated tests, browser checks and documentation. The revision branch awaits group review and institutional policy approval.
 
 ## 17. Contributors
 
@@ -477,9 +522,9 @@ How this system meets each item of *ELEC4 Python Case Study Project: Requirement
 
 | Guide section | Requirement | Status | Where |
 |---|---|---|---|
-| 1.1 | Working deployed system, 20+ users per role, 20+ records per main table | ✅ | Section 14; seed counts in section 12 |
+| 1.1 | Working deployed system, 20+ users per role, 20+ records per main table | Demo data checked locally. Revised deployment unverified | Section 14; seed counts in section 12 |
 | 1.2 / 3 | Local run: venv, `pip install`, `pip list`, tests, Flask server | ✅ | Section 10 |
-| 1.3 / 4 | `python -m unittest discover -s tests -v` passes | ✅ 131 tests | Section 13 |
+| 1.3 / 4 | `python -m unittest discover -s tests -v` passes | ✅ 164 tests | Section 13 |
 | 4 | Each stage: positive, negative and boundary tests | ✅ | `tests/test_pipeline.py` (`TestStageEdgeCases`) |
 | 4 | Class methods incl. inherited/overridden | ✅ | `test_models_criteria.py`, `test_scholarships.py`, `test_pipeline.py` |
 | 4 | `assertRaises` for every custom exception | ✅ | `AcquireError`, `MissingFieldError`, `InvalidGWAError`, `InvalidIncomeError`, `InvalidScoreError`, `InvalidScholarshipError`, `DuplicateApplicationError`, `ScholarshipError`, `DocumentError`, `PSGCServiceError`, `EmailServiceError` |

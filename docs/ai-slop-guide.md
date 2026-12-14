@@ -29,5 +29,5 @@
 | Accessibility | Labels only | Labels on every input, `role="alert"` messages, focus moves to the bad field, visible focus, dark mode |
 | Responsiveness | Single centered column | Grid layout, off-canvas sidebar, scrolling tables, tested at 390 px |
 | Performance | Nothing cached | 24-hour cache for PSGC, indexes, self-hosted fonts |
-| Tests | None (fails 8 of 9 shared form checks) | 128 unittest cases, external calls mocked |
+| Tests | Fails 8 of 9 shared form checks | 164 unittest cases with external calls mocked |
 | Documentation | None | README with 17 sections, architecture page, pipeline diagram |

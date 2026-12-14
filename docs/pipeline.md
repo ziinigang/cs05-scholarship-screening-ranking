@@ -25,4 +25,12 @@ Every stage inherits from `PipelineStage` (`pipeline/base.py`) and overrides `ru
 
 Default rule values (weights, GWA limit, income ceiling, required documents) are in `config.py`; each scholarship can override the GWA limit, income ceiling and target province.
 
-Run it with `python -m pipeline.run`, or press **Run now** on the Pipeline page as a coordinator.
+## How the revisions interact with the pipeline
+
+Verified applicants can submit online. Imported paper applications still use the CSV path. Coverage narrows the browsing list only. Eligibility uses GWA, income and, for online submissions, document completeness. Each program's separate target province determines the 15 residency points. The weights remain 50% GWA, 35% income and 15% residency. An optional essay score is validated when supplied and has no weight.
+
+For example, GWA 1.50 earns 43.75 points. Annual income of PHP 120,000 against a PHP 250,000 ceiling earns 18.20. Matching the target adds 15, for a total of **76.95**. The integration test in [test_revisions.py](../tests/test_revisions.py) checks this result with a different coverage province and no essay.
+
+After ranking, only the committee decides. Approval checks slots and current public awards inside one SQLite write transaction. A waitlist entry requires a committee decision. A coordinator can then send a notice. See the [revision guide](post-presentation-revisions.md) for identity matching, email and migration checks.
+
+Use **Run now** on the Pipeline page as a coordinator to process existing records without a file. The command `python -m pipeline.run` includes the default sample CSV and writes results, so use it only in a disposable demo environment.
