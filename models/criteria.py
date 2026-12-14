@@ -60,13 +60,6 @@ class ResidencyCriterion(Criterion):
         return 100.0 if applicant.province in self.provinces else 0.0
 
 
-class EssayCriterion(Criterion):
-    """Essay score is limited to the valid 0 to 100 range."""
-
-    def score(self, applicant):
-        return max(0.0, min(100.0, applicant.essay_score))
-
-
 def total_weight(node):
     """Calculate the total weight of a criterion and its children."""
 
@@ -85,7 +78,6 @@ def build_criteria(target_provinces=None, income_ceiling=None):
         GWACriterion("GWA", weights["gwa"]),
         IncomeCriterion("Family income", weights["income"], income_ceiling),
         ResidencyCriterion("Residency", weights["residency"], target_provinces),
-        EssayCriterion("Essay", weights["essay"]),
     ]
 
 
@@ -103,7 +95,6 @@ def weighted_breakdown(applicant, criteria=None):
         "GWA": "gwa",
         "Family income": "income",
         "Residency": "residency",
-        "Essay": "essay",
     }
 
     breakdown = {}

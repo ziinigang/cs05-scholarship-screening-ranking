@@ -42,8 +42,8 @@ A centralized Python/Flask system that manages **multiple scholarship programs**
 |---|---|---|
 | 1 | **Multiple scholarship management.** Coordinators add, edit, close/reopen and delete programs. Each has a sponsor, slots, deadline, maximum GWA, income ceiling and residency target. Status is computed live: **Available**, **Full Slots** or **Closed** (closed by the coordinator or past the deadline). | `/manage-scholarships`, `/scholarships`, `routes/scholarship_routes.py`, `models/scholarship.py` |
 | 2 | **Applicant registration and application.** One account can apply to every Available program; the form checks every field in the browser and again on the server. | `/register`, `/apply`, `routes/application_routes.py` |
-| 3 | **Scholarship requirements as image evidence.** GWA: Grade 12 report card or Form 137 (**required**). Residency: barangay certificate of residency (**required**). Family income: amount required, image **optional**. PNG/JPEG/WEBP up to 5 MB, checked by file signature, served only to the owner and staff. | `services/documents.py`, `routes/document_routes.py` |
-| 4 | **Automated ranking.** Weighted score (GWA 50%, income 30%, residency 10%, essay 10%) using **each program's own** GWA limit, income ceiling and target province; ranked inside each program; ties go to lower income, then the earlier application. Online applications without both required documents stay Pending. | `pipeline/`, `models/criteria.py` |
+| 3 | **Scholarship requirements as image evidence.** GWA: Grade 12 report card or Form 137 (**required**). Residency: barangay certificate of residency (**required**). Family income: annual amount entered in the application form (required); no supporting image upload required.| `services/documents.py`, `routes/document_routes.py` |
+| 4 | **Automated ranking.** Weighted score (GWA 50%, family income 35%, residency 15%) using **each program's own** GWA limit, income ceiling and target province; ranked inside each program; ties go to lower income, then the earlier application. Online applications without both required documents stay Pending. | `pipeline/`, `models/criteria.py` |
 | 5 | **Application status monitoring.** Every application shows one of **Pending, Under Review, Approved, Rejected, Waitlisted** with a four-step timeline, document checklist and score breakdown. | `/applicant-dashboard`, `models/status.py` |
 | + | **Slot monitoring.** Approvals are refused (409) when a program's slots are full; the committee waitlists instead. Rankings mark each applicant as *Within slots* or *Waitlist zone*. | `routes/evaluation_routes.py` |
 | + | Committee dashboard per program with document viewer, score distribution chart, filters and **CSV export**. | `/dashboard`, `GET /api/rankings/export` |
@@ -71,7 +71,7 @@ A centralized Python/Flask system that manages **multiple scholarship programs**
 | Framework | Flask 3.1.3 (blueprints, Jinja templates, sessions) |
 | Database | SQLite (schema version 2, `PRAGMA user_version`) |
 | Frontend | HTML, CSS, vanilla JavaScript; Mermaid 10 from jsDelivr on the Pipeline page; Plus Jakarta Sans and Fraunces fonts, self-hosted in `static/fonts` (SIL Open Font License) |
-| Testing | `unittest` and `unittest.mock` (128 tests) |
+| Testing | `unittest` and `unittest.mock` (131 tests) |
 | Production server | Gunicorn 22.0.0 |
 | Hosting | Render free web service |
 
@@ -138,10 +138,10 @@ Run it from the command line with `python -m pipeline.run`, or press **Run now**
 | Acquire | `pipeline/acquire.py` | Optional CSV (rows without `scholarship_id` get the chosen program) and the applications already in the database, read 100 rows at a time | Raw row dictionaries; online applications carry the set of uploaded document types, CSV rows are marked as paper submissions |
 | Validate | `pipeline/validate.py` | Raw rows | Typed rows. Rejects missing fields, GWA outside 1.00–5.00, negative or non-numeric income, essay score outside 0–100, bad `scholarship_id` (custom exceptions) |
 | Clean | `pipeline/clean.py` | Typed rows | Trimmed, title-cased rows; missing scholarship filled; duplicates of (scholarship, student number) dropped using a `set` |
-| Process | `pipeline/process.py` | Clean rows + each program's rules | Status (`eligible`, `ineligible`, `pending`), score, rank and reason. Pending when required documents or the essay score are missing. Ranks restart for each program |
+| Process | `pipeline/process.py` | Clean rows + each program's rules | Status (`eligible`, `ineligible`, `pending`), score, rank and reason. Pending when one or more required documents are missing. Ranks restart for each program |
 | Store | `pipeline/store.py` | Processed rows | Upserted into `applications` on (scholarship, student number); every stage logged in `pipeline_runs`; report CSV written to `data/processed/` |
 
-**Scoring weights** (`config.WEIGHTS`): GWA 50%, family income 30%, residency 10%, essay 10%. Each criterion scores 0–100: GWA `(5 − gwa) / 4 × 100`, income `(1 − income / program ceiling) × 100`, residency 100 for the program's target province, essay as given.
+**Scoring weights** (`config.WEIGHTS`): GWA 50%, family income 35%, residency 15%. Each criterion scores 0–100: GWA `(5 − gwa) / 4 × 100`, income `(1 − income / program ceiling) × 100`, and residency 100 for the program's target province.
 
 **Eligibility** (per program, defaults in `config.py`): GWA at or better than the program's maximum (default 2.00), annual family income at or below the program's ceiling (default PHP 250,000), and both required documents uploaded for online applications.
 
@@ -165,7 +165,7 @@ Run it from the command line with `python -m pipeline.run`, or press **Run now**
 | Recursion | `models/criteria.py` (`total_weight`: base case is a criterion with no children); used by `ProcessStage.compute_score` and `weighted_breakdown` |
 | Classes, objects, instance variables, methods, constructors | `models/applicant.py` (`Applicant`); `models/scholarship.py` (`Scholarship`, `from_row` class method); `models/criteria.py` (`Criterion`) |
 | Access modifiers | `Applicant._gwa` (protected) and `Applicant.__income` (private, name-mangled); `Scholarship._slots`, `_max_gwa`, `_income_ceiling` read through properties |
-| Inheritance and polymorphism | `pipeline/base.py` `PipelineStage` → `AcquireStage`, `ValidateStage`, `CleanStage`, `ProcessStage`, `StoreStage` override `run()`; `models/criteria.py` `Criterion` → four criteria override `score()`, and `IncomeCriterion`/`ResidencyCriterion` extend `__init__` with `super()`; `tests/form_checks.py` `FormChecks` shared by the engineered and slop test classes |
+| Inheritance and polymorphism | `pipeline/base.py` `PipelineStage` → `AcquireStage`, `ValidateStage`, `CleanStage`, `ProcessStage`, `StoreStage` override `run()`; `models/criteria.py` `Criterion` → three criteria override `score()`, and `IncomeCriterion`/`ResidencyCriterion` extend `__init__` with `super()`; `tests/form_checks.py` `FormChecks` shared by the engineered and slop test classes |
 | Git and GitHub | This repository (feature branches and pull requests) |
 
 ## 8. RESTful API (Z)
@@ -221,11 +221,20 @@ Status codes used: 200, 201, 204, 302 (pages), 400, 401, 403, 404, 409, 413, 500
 ```json
 {
   "id": 40, "scholarship_id": 1, "rank": 1, "student_no": "2026-0040",
-  "name": "Miguel Villanueva", "gwa": 1.57, "income": 180000.0, "score": 69.67,
+ "name": "Miguel Villanueva", "gwa": 1.57, "income": 180000.0, "score": 67.68,
   "decision": "approve", "tracking_status": "Approved", "slot_zone": "Within slots",
   "score_breakdown": {
-    "gwa": {"points": 42.88, "out_of": 50.0}, "income": {"points": 8.4, "out_of": 30.0},
-    "residency": {"points": 10.0, "out_of": 10.0}, "essay": {"points": 8.4, "out_of": 10.0}
+  "gwa": {
+    "points": 42.88,
+    "out_of": 50.0
+  },
+  "income": {
+    "points": 9.8,
+    "out_of": 35.0
+  },
+  "residency": {
+    "points": 15.0,
+    "out_of": 15.0
   }
 }
 ```
@@ -272,7 +281,7 @@ Activate the virtual environment:
 pip install -r requirements.txt
 pip list                                   # confirm the installed modules (section 4)
 copy .env.example .env                     # macOS/Linux: cp .env.example .env
-python -m unittest discover -s tests -v    # all 128 tests must pass
+python -m unittest discover -s tests -v    # all 131 tests must pass
 python -m scripts.seed                     # sample data (also runs automatically on an empty database)
 python -m pipeline.run                     # run the pipeline from the command line
 python -m flask --app app run --debug --port 5050
@@ -381,7 +390,7 @@ Password for all: `Test@1234` (test data only).
 python -m unittest discover -s tests -v
 ```
 
-**Result: 128 tests, all passing.** Saved output: [`docs/test-results.txt`](docs/test-results.txt) (`2> docs/test-results.txt`).
+**Result: 131 tests, all passing.** Saved output: [`docs/test-results.txt`](docs/test-results.txt) (`2> docs/test-results.txt`).
 
 | Test file | Covers |
 |---|---|
@@ -432,7 +441,7 @@ The unreviewed one-prompt version is kept in [`ai-slop/`](ai-slop/) (never deplo
 | Accessibility | Labels only; no live region | Labels, `role="alert"` messages, visible focus ring, keyboard-usable tabs and dialogs, light and dark mode |
 | Responsiveness | Single centered column | Grid layouts, off-canvas sidebar, tested at 390 px |
 | Performance | Nothing cached | PSGC cached 24 h; indexes on applications, evaluations, notifications; self-hosted fonts |
-| Tests | None | 128 unittest cases; external calls mocked |
+| Tests | None | 131 unittest cases; external calls mocked |
 | Documentation | None | This README, architecture page, pipeline diagram |
 
 **Proof with tests.** `tests/form_checks.py` holds nine checks (labels, student number, municipality, image uploads for GWA and residency, live region, no `alert()`, annual income wording, server rejects GWA 9, server rejects an empty name). The same class runs against both versions:
@@ -470,7 +479,7 @@ How this system meets each item of *ELEC4 Python Case Study Project: Requirement
 |---|---|---|---|
 | 1.1 | Working deployed system, 20+ users per role, 20+ records per main table | ✅ | Section 14; seed counts in section 12 |
 | 1.2 / 3 | Local run: venv, `pip install`, `pip list`, tests, Flask server | ✅ | Section 10 |
-| 1.3 / 4 | `python -m unittest discover -s tests -v` passes | ✅ 128 tests | Section 13 |
+| 1.3 / 4 | `python -m unittest discover -s tests -v` passes | ✅ 131 tests | Section 13 |
 | 4 | Each stage: positive, negative and boundary tests | ✅ | `tests/test_pipeline.py` (`TestStageEdgeCases`) |
 | 4 | Class methods incl. inherited/overridden | ✅ | `test_models_criteria.py`, `test_scholarships.py`, `test_pipeline.py` |
 | 4 | `assertRaises` for every custom exception | ✅ | `AcquireError`, `MissingFieldError`, `InvalidGWAError`, `InvalidIncomeError`, `InvalidScoreError`, `InvalidScholarshipError`, `DuplicateApplicationError`, `ScholarshipError`, `DocumentError`, `PSGCServiceError`, `EmailServiceError` |

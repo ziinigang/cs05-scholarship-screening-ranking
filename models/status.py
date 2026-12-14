@@ -1,3 +1,4 @@
+
 """What the applicant sees: one tracking status built from the screening result and the decision.
 
 Screening status (set by the pipeline): pending, eligible, ineligible.
@@ -9,13 +10,19 @@ APPROVED, REJECTED, WAITLISTED = "Approved", "Rejected", "Waitlisted"
 
 TRACKING_STATUSES = (PENDING, UNDER_REVIEW, APPROVED, REJECTED, WAITLISTED)
 
-_FINAL = {"approve": APPROVED, "reject": REJECTED, "waitlist": WAITLISTED}
+_FINAL = {
+    "approve": APPROVED,
+    "reject": REJECTED,
+    "waitlist": WAITLISTED,
+}
 
 
 def tracking_status(screening_status, decision):
     """Map (screening status, latest decision) to one of the five tracking statuses."""
     if decision in _FINAL:
         return _FINAL[decision]
+
     if screening_status == "pending":
-        return PENDING            # not screened yet (or missing documents / essay score)
-    return UNDER_REVIEW           # screened, waiting for the committee, or put on hold
+        return PENDING  # Not screened yet or missing required documents.
+
+    return UNDER_REVIEW  # Screened, waiting for the committee, or put on hold.

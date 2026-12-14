@@ -86,16 +86,15 @@ class ProcessStage(PipelineStage):
 
             elif missing:
                 labels = sorted(config.DOCUMENT_TYPES[kind] for kind in missing)
-                out.update(status="pending", score=None, breakdown={},
-                           reason="Missing required documents: " + "; ".join(labels))
-
-            elif person.essay_score is None:
-                # Eligible so far, but the essay has not been evaluated.
-                out.update(status="pending", score=None, breakdown={},
-                           reason="Essay score is pending evaluation")
+                out.update(
+                    status="pending",
+                    score=None,
+                    breakdown={},
+                    reason="Missing required documents: " + "; ".join(labels),
+                )
 
             else:
-                # All required scores and documents are available.
+                # Essay evaluation is not required for scoring or ranking.
                 out.update(
                     status="eligible",
                     score=round(self.compute_score(person, criteria), 2),
