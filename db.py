@@ -4,13 +4,24 @@ import sqlite3
 
 from flask import current_app
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 # Additive upgrades after v2. Keep old programs visible without guessing their coverage.
 ADDITIONS = {
     "users": {
         "policy_accepted_at": "TEXT",
         "policy_version": "TEXT",
+        "email_verified_at": "TEXT",
+        "verification_token_hash": "TEXT",
+        "verification_expires_at": "INTEGER",
+        "verification_sent_at": "INTEGER",
+        "verification_window_at": "INTEGER",
+        "verification_count": "INTEGER NOT NULL DEFAULT 0",
+    },
+    "notifications": {
+        "evaluation_id": "INTEGER REFERENCES evaluations(id)",
+        "email_status": "TEXT NOT NULL DEFAULT 'unknown'",
+        "email_provider_id": "TEXT",
     },
     "scholarships": {
         "funding_type": "TEXT CHECK (funding_type IN ('public','private'))",

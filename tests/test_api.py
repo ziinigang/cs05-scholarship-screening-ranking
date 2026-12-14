@@ -10,7 +10,7 @@ class TestStaffAPI(unittest.TestCase):
         self.client, self.tmp, self.patcher = make_client()
 
     def tearDown(self):
-        self.patcher.stop()
+        self.patcher.close()
         self.tmp.cleanup()
 
     def test_health_is_public(self):

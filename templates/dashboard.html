@@ -50,7 +50,7 @@
       </select>
   </div>
   {% if user.role == 'coordinator' %}
-  <p class="hint" style="margin:-.4rem 0 .8rem">Notify sends an in-system notice (and an email copy when an email key is set) to applicants with an account.</p>
+  <p class="hint" style="margin:-.4rem 0 .8rem">Notify creates an in-system notice. Email copies require a verified address and a configured sender. Check Resend for delivery confirmation.</p>
   {% endif %}
   <div id="msg" role="alert"></div>
   <div class="table-wrap">
@@ -156,12 +156,20 @@ function decisionControl(x) {
     b.title = !x.user_id ? 'No registered account' : (!x.decision ? 'Save a committee decision first' : 'Send an in-system notification');
     b.addEventListener('click', async () => {
       b.disabled = true;
+      b.textContent = 'Sending…';
       try {
         const r = await api('/api/applications/' + x.id + '/notify', { method: 'POST' });
-        const email = r.email ? ' Email: ' + r.email.mode + '.' : '';
-        toast(r.already_notified ? 'Already notified of this decision.' : 'Notification sent to ' + x.name + '.' + email);
+        const states = {
+          simulated: 'Email simulated. Nothing was sent.',
+          unverified: 'Email skipped. Address unverified.',
+          accepted: 'Resend accepted the email. Delivery unconfirmed.',
+          pending: 'Email outcome pending.',
+          failed: 'Email attempt failed. Check Resend before following up.'
+        };
+        toast(r.message + ' ' + (states[r.email.mode] || 'Email outcome unknown.'));
       } catch (e) { toast(e.message, 'error'); }
       b.disabled = false;
+      b.textContent = 'Notify';
     });
     return b;
   }

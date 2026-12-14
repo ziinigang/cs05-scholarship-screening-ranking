@@ -26,7 +26,7 @@ class TestSlotsAndWaitlist(unittest.TestCase):
         login(self.client, "committee01@scholar.test")
 
     def tearDown(self):
-        self.patcher.stop()
+        self.patcher.close()
         self.tmp.cleanup()
 
     def full_program(self):
@@ -88,7 +88,7 @@ class TestApplicantMonitoring(unittest.TestCase):
         self.client, self.tmp, self.patcher = make_client()
 
     def tearDown(self):
-        self.patcher.stop()
+        self.patcher.close()
         self.tmp.cleanup()
 
     def test_seeded_applicant_sees_decision_and_documents(self):
@@ -135,7 +135,7 @@ class TestPages(unittest.TestCase):
         self.client, self.tmp, self.patcher = make_client()
 
     def tearDown(self):
-        self.patcher.stop()
+        self.patcher.close()
         self.tmp.cleanup()
 
     def test_public_pages_render(self):

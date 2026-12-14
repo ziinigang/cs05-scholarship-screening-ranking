@@ -65,7 +65,7 @@ class TestScholarshipAPI(unittest.TestCase):
         self.client, self.tmp, self.patcher = make_client()
 
     def tearDown(self):
-        self.patcher.stop()
+        self.patcher.close()
         self.tmp.cleanup()
 
     def test_public_list_shows_all_three_statuses(self):
@@ -140,7 +140,7 @@ class TestApplyToScholarships(unittest.TestCase):
         self.programs = self.client.get("/api/scholarships").get_json()["scholarships"]
 
     def tearDown(self):
-        self.patcher.stop()
+        self.patcher.close()
         self.tmp.cleanup()
 
     def first(self, status):

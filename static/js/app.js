@@ -160,12 +160,43 @@ function programCard(p, canApply = true) {
 
 // Only allow same-site paths for ?next= redirects.
 function safeNext(value) {
-  return value && value.startsWith('/') && !value.startsWith('//') ? value : null;
+  return value && value.startsWith('/') && !value.startsWith('//') && !/[\\\r\n\t]/.test(value) ? value : null;
 }
 
 function goHome(user) {
   if (!user) { location.href = '/login'; return; }
   location.href = user.role === 'applicant' ? '/applicant-dashboard' : '/dashboard';
+}
+
+function showVerificationStatus(node, mode) {
+  if (mode === 'accepted') {
+    show(node, 'Resend accepted the request. Check your inbox and spam folder for the latest link. It expires in 30 minutes. Delivery is unconfirmed.', 'info');
+  } else if (mode === 'simulated') {
+    show(node, 'Email simulated. No link was sent. Please ask the administrator to configure email or use a demo account.', 'info');
+  } else {
+    show(node, 'Email request failed. Try requesting a new link in a minute or contact the administrator.', 'error');
+  }
+}
+
+const verifyPanel = document.getElementById('verify-panel');
+const applicantAccount = verifyPanel ? api('/api/auth/me') : null;
+if (verifyPanel) {
+  const resend = document.getElementById('resend-link');
+  const note = document.getElementById('verify-note');
+  applicantAccount.then(user => { verifyPanel.hidden = user.email_verified; })
+    .catch(err => { verifyPanel.hidden = false; show(note, err.message, 'error'); });
+  resend.addEventListener('click', async () => {
+    resend.disabled = true;
+    show(note, 'Requesting a new link…');
+    try {
+      const result = await api('/api/auth/resend-verification', { method: 'POST' });
+      showVerificationStatus(note, result.mode);
+    } catch (err) {
+      show(note, err.message, 'error');
+    } finally {
+      resend.disabled = false;
+    }
+  });
 }
 
 // Sidebar: unread notification count and logout ------------------------

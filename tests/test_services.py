@@ -7,11 +7,12 @@ import requests
 
 from pipeline.exceptions import EmailServiceError, PSGCServiceError
 from services import psgc
-from services.email import build_message, send_result_email
+from services.email import send_result_email
 
 
 def fake_response(payload):
     res = MagicMock()
+    res.status_code = 200
     res.json.return_value = payload
     res.raise_for_status.return_value = None
     return res
@@ -40,29 +41,46 @@ class TestPSGC(unittest.TestCase):
             psgc.get_provinces()
 
 
+@patch.dict(os.environ, {"EMAIL_API_KEY": "mock", "EMAIL_FROM": "office@example.test",
+                         "APP_BASE_URL": "https://portal.example.test"})
+@patch("services.email.requests.post")
 class TestEmail(unittest.TestCase):
-    def test_message_escapes_html_and_differs_by_status(self):
-        subject, body = build_message("<b>Ann</b>", "eligible", 3, 88.5)
-        self.assertNotIn("<b>Ann</b>", body)
-        self.assertIn("#3", body)
-        self.assertNotEqual(subject, build_message("Ann", "ineligible", None, 0)[0])
+    def result(self):
+        return send_result_email("a@b.test", "<b>Program</b>", "hold", "Under Review")
 
-    @patch.dict(os.environ, {"EMAIL_API_KEY": ""})
-    def test_simulated_without_key(self):
-        self.assertEqual(send_result_email("a@b.test", "Ann", "eligible", 1, 90)["mode"], "simulated")
+    def test_minimal_message_escapes_html_and_includes_status(self, post):
+        post.return_value = fake_response({"id": "mock-result"})
+        self.result()
+        body = post.call_args.kwargs["json"]["html"]
+        self.assertIn("&lt;b&gt;Program&lt;/b&gt;", body)
+        self.assertIn("On Hold", body)
+        self.assertIn("Under Review", body)
+        self.assertIn("https://portal.example.test/applicant-dashboard", body)
+        self.assertNotIn("score", body.lower())
 
-    @patch.dict(os.environ, {"EMAIL_API_KEY": "test-key"})
-    @patch("services.email.requests.post")
-    def test_live_success(self, post):
-        post.return_value = fake_response({})
-        self.assertEqual(send_result_email("a@b.test", "Ann", "eligible", 1, 90)["mode"], "live")
+    def test_simulation_when_configuration_incomplete_or_unsafe(self, post):
+        for override in ({"EMAIL_API_KEY": ""}, {"EMAIL_FROM": ""}, {"EMAIL_FROM": "invalid"},
+                         {"EMAIL_FROM": "onboarding@resend.dev"}, {"APP_BASE_URL": ""},
+                         {"APP_BASE_URL": "http://external.example.test"},
+                         {"APP_BASE_URL": "https://user@example.test/path"}):
+            with patch.dict(os.environ, override):
+                self.assertEqual(self.result()["mode"], "simulated")
+        post.assert_not_called()
+
+    def test_provider_acceptance_requires_id(self, post):
+        post.return_value = fake_response({"id": "mock-id"})
+        self.assertEqual(self.result(), {"mode": "accepted", "provider_id": "mock-id"})
         self.assertEqual(post.call_args.kwargs["timeout"], 8)
+        self.assertFalse(post.call_args.kwargs["allow_redirects"])
+        for data in ({}, {"id": ""}, None):
+            post.return_value = fake_response(data)
+            with self.assertRaises(EmailServiceError):
+                self.result()
 
-    @patch.dict(os.environ, {"EMAIL_API_KEY": "test-key"})
-    @patch("services.email.requests.post", side_effect=requests.ConnectionError("down"))
-    def test_live_failure_raises(self, _):
+    def test_provider_failure_raises(self, post):
+        post.side_effect = requests.ConnectionError("down")
         with self.assertRaises(EmailServiceError):
-            send_result_email("a@b.test", "Ann", "eligible", 1, 90)
+            self.result()
 
 
 if __name__ == "__main__":

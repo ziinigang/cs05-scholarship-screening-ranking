@@ -130,6 +130,10 @@ def _add_users(conn, rng):
                 "INSERT INTO users (name, email, role, password_hash) VALUES (?,?,?,?)",
                 (name, f"{role}{i:02d}@scholar.test", role, pw_hash))
             users.setdefault(role, []).append((cur.lastrowid, name))
+            # Only these new, fictional sample applicants can apply without a real inbox.
+            if role == "applicant":
+                conn.execute("UPDATE users SET email_verified_at=CURRENT_TIMESTAMP WHERE id=?",
+                             (cur.lastrowid,))
     return users
 
 

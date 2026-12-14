@@ -10,6 +10,7 @@ PUBLIC_PAGES = {
     "/register": "register.html",
     "/privacy": "privacy.html",
     "/terms": "terms.html",
+    "/verify-email": "verify-email.html",
     "/scholarships": "scholarships.html",
     "/architecture": "architecture.html",
     "/compare": "compare.html",

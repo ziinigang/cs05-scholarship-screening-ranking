@@ -13,4 +13,8 @@ services:
       - key: EMAIL_API_KEY
         sync: false
       - key: EMAIL_FROM
-        value: onboarding@resend.dev
+        sync: false
+      - key: APP_BASE_URL
+        sync: false
+      - key: PRIVACY_CONTACT
+        sync: false

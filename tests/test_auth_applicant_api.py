@@ -23,7 +23,7 @@ class TestAuth(unittest.TestCase):
         self.client, self.tmp, self.patcher = make_client()
 
     def tearDown(self):
-        self.patcher.stop()
+        self.patcher.close()
         self.tmp.cleanup()
 
     def test_register_logs_in_and_hashes_password(self):
@@ -99,7 +99,7 @@ class TestApplicantWorkflow(unittest.TestCase):
         login(self.client, "applicant01@scholar.test")
 
     def tearDown(self):
-        self.patcher.stop()
+        self.patcher.close()
         self.tmp.cleanup()
 
     def test_create_edit_delete_own_application(self):
@@ -241,7 +241,7 @@ class TestEvaluationsAndNotice(unittest.TestCase):
         self.client, self.tmp, self.patcher = make_client()
 
     def tearDown(self):
-        self.patcher.stop()
+        self.patcher.close()
         self.tmp.cleanup()
 
     def test_committee_evaluation_creates_audit_row(self):
@@ -371,7 +371,8 @@ class TestEvaluationsAndNotice(unittest.TestCase):
             201
         )
 
-    def _create_notifiable_application(self):
+    @patch("services.verification.send_verification_email", return_value={"mode": "accepted"})
+    def _create_notifiable_application(self, send):
         email = "notification.applicant@test.com"
 
         registration = self.client.post(
@@ -384,6 +385,8 @@ class TestEvaluationsAndNotice(unittest.TestCase):
             }
         )
         self.assertEqual(registration.status_code, 201)
+        response = self.client.post("/api/auth/verify-email", json={"token": send.call_args.args[1]})
+        self.assertEqual(response.status_code, 200)
 
         application_response = self.client.post(
             "/api/applications",

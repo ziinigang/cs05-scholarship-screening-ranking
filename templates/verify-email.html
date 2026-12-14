@@ -1,0 +1,40 @@
+{% extends "base_public.html" %}
+{% block title %}Verify email{% endblock %}
+{% block head %}
+<meta name="referrer" content="no-referrer">
+<script>
+  const verificationToken = location.hash.slice(1);
+  history.replaceState(null, '', location.pathname);
+</script>
+{% endblock %}
+{% block content %}
+<section class="page policy">
+  <h1>Verify your email</h1>
+  <p>Confirm only if you requested this link for your own scholarship account. The link expires in 30 minutes.</p>
+  <button type="button" id="confirm-email">Confirm my email</button>
+  <div id="confirm-note" role="status"></div>
+  <p>Need another link? Sign in and use the resend button on <a href="/applicant-dashboard">My applications</a>.</p>
+</section>
+{% endblock %}
+{% block script %}
+<script>
+const confirmButton = document.getElementById('confirm-email');
+const confirmNote = document.getElementById('confirm-note');
+if (!/^[A-Za-z0-9_-]{43}$/.test(verificationToken)) {
+  confirmButton.hidden = true;
+  show(confirmNote, 'This link is incomplete. Open the newest link from your email.', 'error');
+}
+confirmButton.addEventListener('click', async () => {
+  confirmButton.disabled = true;
+  show(confirmNote, 'Checking link…');
+  try {
+    const result = await api('/api/auth/verify-email', {method: 'POST', body: {token: verificationToken}});
+    show(confirmNote, result.message, 'ok');
+    confirmButton.hidden = true;
+  } catch (err) {
+    show(confirmNote, err.message, 'error');
+    confirmButton.disabled = err.status === 400;
+  }
+});
+</script>
+{% endblock %}

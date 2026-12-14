@@ -17,8 +17,8 @@
 
   <section class="auth-main">
     <div class="auth-card">
-      <h1>Create your account</h1>
-      <p class="muted">Already registered? <a href="/login" id="to-login">Log in</a>.</p>
+      <h1 id="account-title" tabindex="-1">Create your account</h1>
+      <p class="muted" id="login-prompt">Already registered? <a href="/login" id="to-login">Log in</a>.</p>
 
       <form id="f" novalidate>
         <label class="req" for="name">Full name</label>
@@ -82,9 +82,16 @@ f.addEventListener('submit', async (e) => {
     const user = await api('/api/auth/register', { method: 'POST', body: {
       name, email, password, policy_accepted: agreement.checked, policy_version: {{ POLICY_VERSION|tojson }}
     } });
-    next ? (location.href = next) : goHome(user);
+    const title = document.getElementById('account-title');
+    title.textContent = 'Account created';
+    document.getElementById('login-prompt').hidden = true;
+    const link = el('a', next ? 'Continue' : 'Open My applications', 'btn');
+    link.href = next || '/applicant-dashboard';
+    f.replaceWith(msg, el('p', 'Verify your email before applying. You can request another link from My applications.'), link);
+    showVerificationStatus(msg, user.verification.mode);
+    title.focus();
   } catch (err) {
-    fail(err.message || 'Registration failed. Please try again.', err.status === 409 ? emailInput : nameInput);
+    fail(err.message || 'Registration failed. Please try again.', /email/i.test(err.message) ? emailInput : nameInput);
     go.disabled = false;
     go.textContent = 'Create account';
   }

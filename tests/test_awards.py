@@ -12,7 +12,7 @@ class TestAwards(unittest.TestCase):
     def setUp(self):
         self.client, tmp, patcher = make_client()
         self.addCleanup(tmp.cleanup)
-        self.addCleanup(patcher.stop)
+        self.addCleanup(patcher.close)
         self.app = self.client.application
         self.db = get_connection(self.app.config["DB_PATH"])
         self.addCleanup(self.db.close)

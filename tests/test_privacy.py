@@ -10,7 +10,7 @@ class TestPrivacy(unittest.TestCase):
     def setUp(self):
         self.client, tmp, patcher = make_client()
         self.addCleanup(tmp.cleanup)
-        self.addCleanup(patcher.stop)
+        self.addCleanup(patcher.close)
         self.conn = get_connection(self.client.application.config["DB_PATH"])
         self.addCleanup(self.conn.close)
         self.account = dict(name="Test Person", email="person@example.test", password=PASSWORD)

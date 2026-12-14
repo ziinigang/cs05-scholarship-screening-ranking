@@ -301,6 +301,10 @@ async function load() {
     return showPicker(scholarships.scholarships);
   }
 
+  if (!mine && !(await applicantAccount).email_verified) {
+    document.getElementById('page-sub').textContent = 'Verify your email, then refresh to start your application.';
+    return;
+  }
   await loadProvinces();
   fillSummary(program);
   document.getElementById('form-wrap').hidden = false;

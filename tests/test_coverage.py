@@ -10,7 +10,7 @@ class TestCoverage(unittest.TestCase):
     def setUp(self):
         self.client, tmp, patcher = make_client()
         self.addCleanup(tmp.cleanup)
-        self.addCleanup(patcher.stop)
+        self.addCleanup(patcher.close)
 
     def browse(self, **filters):
         result = self.client.get("/api/scholarships", query_string=filters)

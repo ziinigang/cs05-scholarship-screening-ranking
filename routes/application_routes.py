@@ -131,6 +131,14 @@ def my_application():
 @bp.post("/api/applications")
 @roles("applicant")
 def create_application():
+    user_id = session["user"]["id"]
+    conn = open_db()
+    verified = conn.execute("SELECT 1 FROM users WHERE id=? AND role='applicant'"
+                            " AND email_verified_at IS NOT NULL", (user_id,)).fetchone()
+    conn.close()
+    if not verified:
+        return error("Verify your email before submitting a new application. "
+                     "Request a link from My applications.", 403)
     fields, scholarship_id, problem = _clean_fields(request.get_json(silent=True))
     if problem:
         return problem
@@ -149,7 +157,6 @@ def create_application():
         return error(f"{program.title} is {status.lower()} and is not accepting "
                      "applications", 409)
 
-    user_id = session["user"]["id"]
     if conn.execute("SELECT 1 FROM applications WHERE user_id = ? AND scholarship_id = ?",
                     (user_id, scholarship_id)).fetchone():
         conn.close()
@@ -222,7 +229,7 @@ def delete_application(app_id):
         conn.close()
         return error("Only pending applications can be withdrawn", 409)
     delete_application_files(conn, app_id)
-    for table in ("documents", "evaluations", "notifications"):   # fixed names, not user input
+    for table in ("documents", "notifications", "evaluations"):   # fixed names, not user input
         conn.execute(f"DELETE FROM {table} WHERE application_id = ?", (app_id,))
     conn.execute("DELETE FROM applications WHERE id = ?", (app_id,))
     audit(conn, "delete_application", f"application {app_id}")

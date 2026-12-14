@@ -134,16 +134,19 @@ def create_evaluation():
 @roles("coordinator")
 def notify(app_id):
     conn = open_db()
+    # Reserve this decision's notice before attempting any external delivery.
+    conn.execute("BEGIN IMMEDIATE")
 
     row = conn.execute(
         """
         SELECT applications.id, applications.user_id, applications.name,
-               applications.status, applications.rank, applications.score,
+               applications.status, users.email_verified_at,
                users.role AS account_role, users.email AS email,
                scholarships.title AS scholarship_title,
-               (SELECT decision FROM latest_decisions
-                WHERE application_id = applications.id) AS decision
+               e.id AS evaluation_id, e.decision
         FROM applications
+        LEFT JOIN evaluations e ON e.id = (SELECT MAX(id) FROM evaluations
+                                            WHERE application_id = applications.id)
         LEFT JOIN users ON users.id = applications.user_id
         LEFT JOIN scholarships ON scholarships.id = applications.scholarship_id
         WHERE applications.id = ?
@@ -169,14 +172,20 @@ def notify(app_id):
     user_id = row["user_id"]
     decision = row["decision"]
 
+    # Re-saving the same decision is not a new result. A change away and back is.
+    # Older notices have no evaluation ID, so conservatively suppress an identical copy.
     existing = conn.execute(
-        "SELECT id FROM notifications WHERE application_id = ? AND user_id = ? AND decision = ?"
-        " LIMIT 1", (app_id, user_id, decision)).fetchone()
+        "SELECT email_status FROM notifications"
+        " WHERE application_id=? AND user_id=? AND decision=? AND (evaluation_id IS NULL"
+        " OR evaluation_id > COALESCE((SELECT MAX(id) FROM evaluations"
+        " WHERE application_id=? AND decision!=?), 0)) ORDER BY id DESC LIMIT 1",
+        (app_id, user_id, decision, app_id, decision)).fetchone()
 
     if existing:
         conn.close()
         return jsonify({
-            "message": "The applicant has already been notified of this decision.",
+            "message": "An in-system notice already exists for this decision.",
+            "email": {"mode": existing["email_status"]},
             "already_notified": True
         })
 
@@ -189,10 +198,12 @@ def notify(app_id):
     )
 
     try:
-        conn.execute(
-            "INSERT INTO notifications (user_id, application_id, decision, title, message)"
-            " VALUES (?, ?, ?, ?, ?)",
-            (user_id, app_id, decision, title, message))
+        mode = "pending" if row["email_verified_at"] else "unverified"
+        notice = conn.execute(
+            "INSERT INTO notifications (user_id, application_id, decision, title, message,"
+            " evaluation_id, email_status) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (user_id, app_id, decision, title, message, row["evaluation_id"], mode))
+        notice_id = notice.lastrowid
         audit(conn, "notification_created",
               f"Application {app_id}: notified applicant of {decision}")
         conn.commit()
@@ -203,18 +214,28 @@ def notify(app_id):
 
     conn.close()
 
-    # The email copy is a bonus: if the email API fails, the in-system notice still exists.
-    try:
-        email = send_result_email(row["email"], row["name"], row["status"], row["rank"],
-                                  row["score"], decision, row["scholarship_title"])
-        email_note = {"mode": email["mode"]}
-    except EmailServiceError as exc:
-        email_note = {"mode": "failed", "error": str(exc)}
+    if mode == "pending":
+        try:
+            email = send_result_email(row["email"], program, decision,
+                                      tracking_status(row["status"], decision))
+        except EmailServiceError:
+            email = {"mode": "failed"}
+        mode = email["mode"]
+        conn = open_db()
+        try:
+            with conn:
+                conn.execute("UPDATE notifications SET email_status=?, email_provider_id=?"
+                             " WHERE id=?", (mode, email.get("provider_id"), notice_id))
+        except sqlite3.Error:
+            # Keep the committed reservation if recording the outcome fails.
+            mode = "unknown"
+        finally:
+            conn.close()
 
     return jsonify({
         "message": "In-system notification created successfully.",
         "already_notified": False,
-        "email": email_note,
+        "email": {"mode": mode},
     }), 201
 
 
