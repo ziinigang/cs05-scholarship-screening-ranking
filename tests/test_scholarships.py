@@ -7,7 +7,7 @@ from models.scholarship import AVAILABLE, CLOSED, FULL, Scholarship, validate_pa
 from pipeline.exceptions import ScholarshipError
 from tests.helpers import login, make_client
 
-NEW = {"title": "Barangay Youth STEM Grant", "sponsor": "Lingayen LGU", "slots": 5,
+NEW = {"title": "Barangay Youth STEM Grant", "sponsor": "Lingayen LGU", "slots": 5, "funding_type": "public",
        "max_gwa": 2.0, "income_ceiling": 200000, "deadline": "2099-01-31",
        "description": "For STEM freshmen.", "state": "open"}
 

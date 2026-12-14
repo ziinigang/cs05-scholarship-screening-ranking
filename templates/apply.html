@@ -176,6 +176,7 @@ async function loadProvinces() {
 
 function fillSummary(p) {
   document.getElementById('sum-sponsor').textContent = p.sponsor;
+  document.getElementById('sum-sponsor').after(fundingBadge(p));
   document.getElementById('sum-title').textContent = p.title;
   document.getElementById('sum-status').replaceChildren(scholarshipBadge(p.status));
   document.getElementById('sum-meter').replaceChildren(slotMeter(p.approved, p.slots));

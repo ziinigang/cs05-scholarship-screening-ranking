@@ -8,7 +8,7 @@ from auth import roles
 from db import open_db
 from models.status import tracking_status
 from pipeline.exceptions import EmailServiceError
-from routes.common import STAFF, audit, load_scholarship
+from routes.common import STAFF, audit, load_scholarship, public_award_conflict
 from routes.util import error
 from services.email import send_result_email
 
@@ -74,8 +74,10 @@ def create_evaluation():
     remarks = str(body.get("remarks", "")).strip()[:300]
 
     conn = open_db()
+    # Serialize both capacity and student checks with the decision and audit writes.
+    conn.execute("BEGIN IMMEDIATE")
     application = conn.execute(
-        "SELECT a.id, a.status, a.scholarship_id,"
+        "SELECT a.id, a.status, a.scholarship_id, a.user_id, a.student_no,"
         " (SELECT decision FROM latest_decisions WHERE application_id = a.id) AS decision"
         " FROM applications a WHERE a.id = ?", (app_id,)).fetchone()
 
@@ -90,7 +92,15 @@ def create_evaluation():
 
     if decision == "approve" and application["decision"] != "approve":
         program, counts = load_scholarship(conn, application["scholarship_id"])
-        if program is not None and counts["approved"] >= program.slots:
+        if program is None or not program.funding_type:
+            conn.close()
+            return error("Ask the coordinator to confirm the program's funding type first.", 409)
+        if program.funding_type == "public":
+            problem = public_award_conflict(conn, application)
+            if problem:
+                conn.close()
+                return error(problem, 409)
+        if counts["approved"] >= program.slots:
             conn.close()
             return error(f"All {program.slots} slots of {program.title} are filled. "
                          "Waitlist this applicant instead.", 409)

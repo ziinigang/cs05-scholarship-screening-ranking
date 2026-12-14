@@ -4,11 +4,12 @@ import sqlite3
 
 from flask import current_app
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 # Additive upgrades after v2. Keep old programs visible without guessing their coverage.
 ADDITIONS = {
     "scholarships": {
+        "funding_type": "TEXT CHECK (funding_type IN ('public','private'))",
         "coverage": "TEXT NOT NULL DEFAULT 'unspecified' CHECK (coverage IN "
                     "('unspecified','nationwide','province','municipality'))",
         "coverage_province": "TEXT NOT NULL DEFAULT ''",
@@ -131,7 +132,7 @@ def schema_sql():
     def definition(name, sql):
         columns = ADDITIONS.get(name, {})
         extra = "".join(f",\n    {key} {kind}" for key, kind in columns.items())
-        return sql.format(name=name)[:-1] + extra + ")"
+        return sql.format(name=name).removesuffix(")") + extra + ")"
 
     tables = ";\n".join(definition(name, sql) for name, sql in TABLES.items())
     return tables + ";\n" + EXTRAS
@@ -200,6 +201,16 @@ def init_db(conn):
                 for name, kind in additions.items():
                     if name not in names:
                         conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
+            if version < 4:
+                # Only explicit funding statements from the original fictional dataset.
+                fields = {r["name"] for r in conn.execute("PRAGMA table_info(scholarships)")}
+                if {"sponsor", "description"} <= fields:
+                    for sponsor, funding in (("Provincial Government", "public"),
+                                             ("Private Donor Fund", "private")):
+                        conn.execute(
+                            "UPDATE scholarships SET funding_type=? WHERE funding_type IS NULL"
+                            " AND sponsor=? AND description LIKE ?",
+                            (funding, sponsor, f"% Funded by the {sponsor}."))
             conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 

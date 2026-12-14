@@ -11,10 +11,12 @@ class Scholarship:
     def __init__(self, scholarship_id, title, sponsor, slots,
                  max_gwa=config.MAX_ELIGIBLE_GWA, income_ceiling=config.INCOME_CEILING,
                  target_province="Pangasinan", deadline=None, status="open", description="",
-                 coverage="unspecified", coverage_province="", coverage_municipality=""):
+                 coverage="unspecified", coverage_province="", coverage_municipality="",
+                 funding_type=None):
         self.id = scholarship_id
         self.title = title
         self.sponsor = sponsor
+        self.funding_type = funding_type
         self.description = description
         self.target_province = target_province
         self.coverage = coverage
@@ -31,7 +33,7 @@ class Scholarship:
         return cls(row["id"], row["title"], row["sponsor"], row["slots"], row["max_gwa"],
                    row["income_ceiling"], row["target_province"], row["deadline"],
                    row["status"], row["description"], row["coverage"],
-                   row["coverage_province"], row["coverage_municipality"])
+                   row["coverage_province"], row["coverage_municipality"], row["funding_type"])
 
     @property
     def slots(self):
@@ -77,6 +79,7 @@ class Scholarship:
     def to_dict(self, approved_count=0, applicant_count=0, today=None):
         return {
             "id": self.id, "title": self.title, "sponsor": self.sponsor,
+            "funding_type": self.funding_type,
             "description": self.description, "slots": self._slots,
             "max_gwa": self._max_gwa, "income_ceiling": self._income_ceiling,
             "target_province": self.target_province, "deadline": self.deadline,
@@ -142,6 +145,9 @@ def validate_payload(body):
     if status not in config.SCHOLARSHIP_STATES:
         raise ScholarshipError("State must be open or closed")
 
+    funding_type = body.get("funding_type")
+    if funding_type not in ("public", "private"):
+        raise ScholarshipError("Choose public or private scholarship funding")
     coverage = body.get("coverage", "unspecified")
     if coverage not in ("unspecified", "nationwide", "province", "municipality"):
         raise ScholarshipError("Invalid geographic coverage")
@@ -154,6 +160,7 @@ def validate_payload(body):
 
     return {
         "title": title,
+        "funding_type": funding_type,
         "coverage": coverage,
         "coverage_province": province if coverage in ("province", "municipality") else "",
         "coverage_municipality": town if coverage == "municipality" else "",

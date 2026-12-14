@@ -218,6 +218,9 @@ def delete_application(app_id):
         conn.close()
         return problem
 
+    if session["user"]["role"] == "applicant" and row["status"] != "pending":
+        conn.close()
+        return error("Only pending applications can be withdrawn", 409)
     delete_application_files(conn, app_id)
     for table in ("documents", "evaluations", "notifications"):   # fixed names, not user input
         conn.execute(f"DELETE FROM {table} WHERE application_id = ?", (app_id,))

@@ -10,7 +10,7 @@
     <div>
       <span class="eyebrow">Programs</span>
       <h1>Available scholarships</h1>
-      <p>Every program with its slots, rules and live status. Apply to as many as you qualify for.</p>
+      <p>You can apply to several programs. You can hold one approved public scholarship here alongside private awards.</p>
     </div>
     {% if user and user.role == 'coordinator' %}
       <a class="btn" href="/manage-scholarships">{{ icon('sliders') }} Manage programs</a>
@@ -31,6 +31,9 @@
   </div>
 
   <div class="browse-options">
+    <div><label for="funding">Funding type</label>
+      <select id="funding"><option value="">All funding types</option>
+        <option value="public">Public</option><option value="private">Private</option></select></div>
     <div><label for="province">Province or coverage</label>
       <select id="province"><option value="">All locations</option><option value="*">Nationwide only</option></select></div>
     <div><label for="municipality">City or municipality</label>
@@ -54,6 +57,7 @@
 const canApply = {{ 'false' if u and u.role != 'applicant' else 'true' }};
 let all = [];
 const province = document.getElementById('province');
+const funding = document.getElementById('funding');
 const town = document.getElementById('municipality');
 const search = document.getElementById('q');
 const chips = [...document.querySelectorAll('[data-status]')];
@@ -77,6 +81,7 @@ async function render() {
   chips.forEach(c => c.setAttribute('aria-pressed', c.dataset.status === selectedStatus));
   if (!ready) return;
   const params = new URLSearchParams();
+  if (funding.value) params.set('funding_type', funding.value);
   if (province.value === '*') params.set('coverage', 'nationwide');
   else if (province.value) params.set('province', province.value);
   if (town.value) params.set('municipality', town.value);
@@ -109,9 +114,10 @@ chips.forEach(chip => chip.addEventListener('click', () => {
 }));
 province.addEventListener('change', () => { updateTowns(); render(); });
 town.addEventListener('change', render);
+funding.addEventListener('change', render);
 search.addEventListener('input', render);
 document.getElementById('reset').addEventListener('click', () => {
-  search.value = province.value = selectedStatus = '';
+  search.value = province.value = funding.value = selectedStatus = '';
   history.replaceState(null, '', location.pathname);
   updateTowns();
   render();

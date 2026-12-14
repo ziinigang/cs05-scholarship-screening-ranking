@@ -5,14 +5,15 @@ from auth import roles
 from db import open_db
 from models.scholarship import AVAILABLE, CLOSED, FULL, place, validate_payload
 from pipeline.exceptions import ScholarshipError
-from routes.common import SCHOLARSHIP_SELECT, audit, load_scholarship, scholarship_dict
+from routes.common import (SCHOLARSHIP_SELECT, audit, load_scholarship, public_award_conflict,
+                           scholarship_dict)
 from routes.util import error
 
 bp = Blueprint("scholarships", __name__)
 
 COLUMNS = ("title", "sponsor", "description", "slots", "max_gwa", "income_ceiling",
            "target_province", "deadline", "status", "coverage", "coverage_province",
-           "coverage_municipality")
+           "coverage_municipality", "funding_type")
 
 
 @bp.get("/api/scholarships")
@@ -21,6 +22,9 @@ def list_scholarships():
     wanted = (request.args.get("status") or "").strip().lower()
     text = (request.args.get("q") or "").strip().lower()
     coverage = request.args.get("coverage", "")
+    funding = request.args.get("funding_type", "")
+    if funding not in ("", "public", "private"):
+        return error("Funding type must be public or private", 400)
     if wanted and wanted not in (AVAILABLE.lower(), FULL.lower(), CLOSED.lower()):
         return error("Unknown availability filter", 400)
     if coverage not in ("", "nationwide"):
@@ -37,6 +41,8 @@ def list_scholarships():
     conn.close()
 
     items = [scholarship_dict(r) for r in rows]
+    if funding:
+        items = [s for s in items if s["funding_type"] == funding]
     if coverage:
         items = [s for s in items if s["coverage"] == "nationwide"]
     if province:
@@ -90,6 +96,7 @@ def update_scholarship(scholarship_id):
         return error(str(exc), 400)
 
     conn = open_db()
+    conn.execute("BEGIN IMMEDIATE")
     program, row = load_scholarship(conn, scholarship_id)
     if program is None:
         conn.close()
@@ -98,6 +105,15 @@ def update_scholarship(scholarship_id):
         conn.close()
         return error(f"Slots cannot be lower than the {row['approved']} applicants "
                      "already approved", 409)
+
+    if values["funding_type"] == "public" and program.funding_type != "public":
+        for applicant in conn.execute(
+                "SELECT a.* FROM applications a JOIN latest_decisions d ON d.application_id=a.id"
+                " WHERE a.scholarship_id=? AND d.decision='approve'", (scholarship_id,)):
+            problem = public_award_conflict(conn, applicant, reclassifying=scholarship_id)
+            if problem:
+                conn.close()
+                return error("Cannot reclassify. " + problem, 409)
 
     conn.execute(
         f"UPDATE scholarships SET {', '.join(c + ' = ?' for c in COLUMNS)} WHERE id = ?",

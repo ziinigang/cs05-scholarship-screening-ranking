@@ -123,6 +123,12 @@ function emptyState(title, text, iconName) {
 }
 
 // Scholarship card used on the landing and listing pages.
+function fundingBadge(p) {
+  const label = p.funding_type === 'public' ? 'Public' :
+    p.funding_type === 'private' ? 'Private' : 'Funding to confirm';
+  return el('span', label, 'badge plain ' + (p.funding_type ? 'gold' : 'wait'));
+}
+
 function coverageLabel(p) {
   if (p.coverage === 'nationwide') return 'Nationwide';
   if (p.coverage === 'province') return p.coverage_province + ' province';
@@ -134,6 +140,7 @@ function programCard(p, canApply = true) {
   const card = el('article', undefined, 'program-card');
   const top = el('div', undefined, 'row-between');
   top.append(el('span', p.sponsor, 'tag'), scholarshipBadge(p.status));
+  top.append(fundingBadge(p));
   const h = el('h3'); const a = el('a', p.title); a.href = '/scholarships/' + p.id; h.append(a);
   const meta = el('div', undefined, 'program-meta');
   const left = daysLeft(p.deadline);

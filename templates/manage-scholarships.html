@@ -43,6 +43,12 @@
         <div><label class="req" for="sponsor">Sponsor</label><input id="sponsor" required maxlength="120"></div>
         <div><label class="req" for="slots">Slots</label><input id="slots" type="number" min="1" max="1000" required></div>
       </div>
+      <label class="req" for="funding_type">Funding type</label>
+      <select id="funding_type" required>
+        <option value="">Choose a funding type</option>
+        <option value="public">Public · Government-funded</option>
+        <option value="private">Private · Privately funded</option>
+      </select>
       <label for="description">Description</label>
       <textarea id="description" maxlength="1000" placeholder="Who is this program for?"></textarea>
       <div class="field-row">
@@ -85,7 +91,7 @@ const dialog = document.getElementById('editor');
 const f = document.getElementById('f');
 const formMsg = document.getElementById('form-msg');
 const FIELDS = ['title', 'sponsor', 'slots', 'description', 'max_gwa', 'income_ceiling', 'target_province', 'deadline', 'state'];
-FIELDS.push('coverage', 'coverage_province', 'coverage_municipality');
+FIELDS.push('funding_type', 'coverage', 'coverage_province', 'coverage_municipality');
 const scope = document.getElementById('coverage');
 const province = document.getElementById('coverage_province');
 const town = document.getElementById('coverage_municipality');
@@ -132,6 +138,7 @@ f.addEventListener('submit', async e => {
   body.income_ceiling = body.income_ceiling.replace(/[,\s₱]/g, '');
   if (body.title.length < 3) return fail('Title must be at least 3 characters.', 'title');
   if (!body.sponsor) return fail('Sponsor is required.', 'sponsor');
+  if (!body.funding_type) return fail('Choose a funding type.', 'funding_type');
   if (province.required && !body.coverage_province) return fail('Enter a province.', province.id);
   if (town.required && !body.coverage_municipality) return fail('Enter a city or municipality.', town.id);
   if (!/^\d+$/.test(body.slots) || Number(body.slots) < 1) return fail('Slots must be a whole number, 1 or more.', 'slots');
@@ -165,6 +172,7 @@ function row(p) {
   const link = el('a', p.title); link.href = '/scholarships/' + p.id;
   link.style.fontWeight = '700'; link.style.textDecoration = 'none';
   name.append(link, el('div', p.sponsor, 'hint'), el('div', coverageLabel(p), 'hint'));
+  name.append(fundingBadge(p));
   const status = el('td'); status.append(scholarshipBadge(p.status));
   const slots = el('td'); slots.style.minWidth = '170px'; slots.append(slotMeter(p.approved, p.slots));
   const rules = el('td', 'GWA ≤ ' + num2(p.max_gwa) + ' · ' + peso(p.income_ceiling), 'small');
@@ -173,6 +181,7 @@ function row(p) {
   const edit = el('button', undefined, 'btn-outline btn-sm'); edit.type = 'button'; edit.append(svgIcon('edit'), el('span', 'Edit'));
   edit.addEventListener('click', () => openEditor(p));
   const toggle = el('button', p.state === 'open' ? 'Close' : 'Reopen', 'btn-ghost btn-sm'); toggle.type = 'button';
+  if (!p.funding_type) { toggle.disabled = true; toggle.title = 'Edit to confirm funding first'; }
   toggle.addEventListener('click', () => quickUpdate(p, { state: p.state === 'open' ? 'closed' : 'open' },
     p.title + (p.state === 'open' ? ' closed.' : ' reopened.')));
   const del = el('button', undefined, 'btn-danger btn-sm icon-btn'); del.type = 'button';

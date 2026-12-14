@@ -14,6 +14,7 @@
       <div class="card">
         <div class="row-between">
           <span class="tag" id="d-sponsor"></span>
+          <span id="d-funding"></span>
           <span id="d-status"></span>
         </div>
 
@@ -83,6 +84,7 @@ async function loadDetail() {
     };
 
     set('d-sponsor', p.sponsor);
+    document.getElementById('d-funding').append(fundingBadge(p));
     set('d-coverage', coverageLabel(p));
     set('d-title', p.title);
     set('d-desc', p.description || 'No description yet.');

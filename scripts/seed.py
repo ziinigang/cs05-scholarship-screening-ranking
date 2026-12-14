@@ -155,9 +155,10 @@ def _add_scholarships(conn, rng, coordinator_id):
             conn.execute(
                 "INSERT INTO scholarships (title, sponsor, description, slots, max_gwa,"
                 " income_ceiling, target_province, deadline, status, coverage, coverage_province,"
-                " coverage_municipality) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                " coverage_municipality, funding_type) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (title, sponsor, f"{blurb} Funded by the {sponsor}.", slots, max_gwa, ceiling,
-                 "Pangasinan", deadline.isoformat(), status, coverage, province, town))
+                 "Pangasinan", deadline.isoformat(), status, coverage, province, town,
+                 "public" if sponsor == "Provincial Government" else "private"))
             conn.execute("INSERT INTO audit_log (user_id, action, detail) VALUES (?,?,?)",
                          (coordinator_id, "scholarship_created", f"scholarship {number}: {title}"))
 

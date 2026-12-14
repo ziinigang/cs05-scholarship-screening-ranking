@@ -175,6 +175,7 @@ function decisionControl(x) {
     if (x.status === 'pending' && v !== 'hold') o.disabled = true;
     if (x.status === 'ineligible' && (v === 'approve' || v === 'waitlist')) o.disabled = true;
     if (v === 'approve' && full && x.decision !== 'approve') { o.disabled = true; o.textContent = 'Approve (slots full)'; }
+    if (v === 'approve' && !x.funding_type) { o.disabled = true; o.textContent = 'Approve (confirm funding first)'; }
     sel.append(o);
   });
   sel.value = x.decision || 'hold';
@@ -265,7 +266,7 @@ async function loadProgram() {
     program = r.scholarship;
     document.getElementById('program-meter').replaceChildren(slotMeter(program.approved, program.slots));
     const ps = document.getElementById('program-status');
-    ps.replaceChildren(scholarshipBadge(program.status),
+    ps.replaceChildren(scholarshipBadge(program.status), fundingBadge(program),
       document.createTextNode('  GWA ' + num2(program.max_gwa) + ' or better · income up to ' + peso(program.income_ceiling) +
         ' · deadline ' + (program.deadline ? formatDate(program.deadline) : 'none')));
 

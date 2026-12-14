@@ -21,6 +21,7 @@ DECISION_SQL = (
 APPLICATION_SELECT = (
     "SELECT applications.*, " + DECISION_SQL + ","
     " scholarships.title AS scholarship_title,"
+    " scholarships.funding_type AS funding_type,"
     " scholarships.slots AS scholarship_slots,"
     " (SELECT GROUP_CONCAT(doc_type) FROM documents"
     "  WHERE documents.application_id = applications.id) AS document_types"
@@ -36,6 +37,25 @@ SELECT s.*,
     (SELECT COUNT(*) FROM applications a WHERE a.scholarship_id = s.id) AS applicants
 FROM scholarships s
 """
+
+
+def public_award_conflict(conn, applicant, *, reclassifying=None):
+    """Check current awards inside the caller's write transaction, including paper records."""
+    number = applicant["student_no"].strip().casefold()
+    for other in conn.execute(
+        "SELECT a.user_id, a.student_no, a.scholarship_id, s.funding_type"
+        " FROM applications a JOIN latest_decisions d ON d.application_id = a.id"
+        " JOIN scholarships s ON s.id = a.scholarship_id"
+        " WHERE d.decision='approve' AND a.id != ?"
+        " AND (s.funding_type IS NULL OR s.funding_type='public' OR s.id=?)",
+        (applicant["id"], reclassifying),
+    ):
+        same_account = applicant["user_id"] is not None and other["user_id"] == applicant["user_id"]
+        if same_account or (number and other["student_no"].strip().casefold() == number):
+            if not other["funding_type"] and other["scholarship_id"] != reclassifying:
+                return "Ask the coordinator to classify this student's existing award first."
+            return "This student already has an approved public scholarship in this system."
+    return None
 
 
 def upload_folder():

@@ -44,7 +44,7 @@ class TestCoverage(unittest.TestCase):
 
     def test_coordinator_can_set_and_change_coverage(self):
         login(self.client, "coordinator01@scholar.test")
-        body = dict(title="Local grant", sponsor="Foundation", slots=3, coverage="municipality",
+        body = dict(title="Local grant", sponsor="Foundation", slots=3, funding_type="private", coverage="municipality",
                     coverage_province="Tarlac")
         self.assertEqual(self.client.post("/api/scholarships", json=body).status_code, 400)
         body["coverage_municipality"] = "Tarlac City"
