@@ -19,8 +19,7 @@ def make_client():
                                                  "APP_BASE_URL": ""}))
     patcher.enter_context(patch("routes.application_routes.get_provinces",
                                 return_value=["Pangasinan", "La Union", "Tarlac"]))
-    with patch("config.RAW_CSV", os.path.join(tmp.name, "sample.csv")):
-        app = create_app(os.path.join(tmp.name, "t.db"))
+    app = create_app(os.path.join(tmp.name, "t.db"))
     return app.test_client(), tmp, patcher
 
 
@@ -44,8 +43,11 @@ def png_bytes(width=4, height=4):
 def upload(client, app_id, doc_type, data=None, filename="proof.png"):
     payload = {"doc_type": doc_type,
                "file": (io.BytesIO(png_bytes() if data is None else data), filename)}
-    return client.post(f"/api/applications/{app_id}/documents", data=payload,
-                       content_type="multipart/form-data")
+    result = client.post(f"/api/applications/{app_id}/documents", data=payload,
+                         content_type="multipart/form-data")
+    # Werkzeug can spool a large multipart request to a temporary file.
+    result.request.input_stream.close()
+    return result
 
 
 def upload_required(client, app_id):
