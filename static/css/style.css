@@ -516,6 +516,10 @@ dialog::backdrop { background: rgba(5, 20, 10, .55); backdrop-filter: blur(2px);
 
 .filters { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; margin-bottom: 1.4rem; }
 .filters .input-icon { flex: 1 1 260px; }
+.browse-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: .8rem; align-items: end; }
+.browse-options > div { min-width: 0; }
+.browse-options label { margin-top: 0; }
+.browse-options button { min-height: 46px; justify-self: start; }
 .chip-group { display: flex; gap: .35rem; flex-wrap: wrap; }
 .chip { --btn-bg: var(--surface); --btn-ink: var(--ink-2); --btn-line: var(--line-strong); min-height: 38px; font-size: .86rem; }
 .chip[aria-pressed="true"] { --btn-bg: var(--g-800); --btn-ink: #fff; --btn-line: var(--g-800); }

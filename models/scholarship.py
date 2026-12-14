@@ -10,12 +10,16 @@ AVAILABLE, FULL, CLOSED = "Available", "Full Slots", "Closed"
 class Scholarship:
     def __init__(self, scholarship_id, title, sponsor, slots,
                  max_gwa=config.MAX_ELIGIBLE_GWA, income_ceiling=config.INCOME_CEILING,
-                 target_province="Pangasinan", deadline=None, status="open", description=""):
+                 target_province="Pangasinan", deadline=None, status="open", description="",
+                 coverage="unspecified", coverage_province="", coverage_municipality=""):
         self.id = scholarship_id
         self.title = title
         self.sponsor = sponsor
         self.description = description
         self.target_province = target_province
+        self.coverage = coverage
+        self.coverage_province = coverage_province
+        self.coverage_municipality = coverage_municipality
         self.deadline = deadline          # "YYYY-MM-DD" or None
         self.status = status              # "open" or "closed", set by the coordinator
         self._slots = int(slots)          # protected: read through the property
@@ -26,7 +30,8 @@ class Scholarship:
     def from_row(cls, row):
         return cls(row["id"], row["title"], row["sponsor"], row["slots"], row["max_gwa"],
                    row["income_ceiling"], row["target_province"], row["deadline"],
-                   row["status"], row["description"])
+                   row["status"], row["description"], row["coverage"],
+                   row["coverage_province"], row["coverage_municipality"])
 
     @property
     def slots(self):
@@ -75,6 +80,8 @@ class Scholarship:
             "description": self.description, "slots": self._slots,
             "max_gwa": self._max_gwa, "income_ceiling": self._income_ceiling,
             "target_province": self.target_province, "deadline": self.deadline,
+            "coverage": self.coverage, "coverage_province": self.coverage_province,
+            "coverage_municipality": self.coverage_municipality,
             "state": self.status,
             "status": self.display_status(approved_count, today),
             "approved": approved_count,
@@ -104,6 +111,17 @@ def _number(body, key, kind, low, high, default=None):
     return value
 
 
+def place(value):
+    """Normalize a place name without requiring the province service to be online."""
+    if not isinstance(value, str):
+        raise ScholarshipError("Location must be text")
+    value = " ".join(value.split())
+    if len(value) > 80 or (value and (not any(c.isalpha() for c in value)
+                                     or any(not (c.isalnum() or c in " .,'-()’") for c in value))):
+        raise ScholarshipError("Enter a valid location of up to 80 characters")
+    return value
+
+
 def validate_payload(body):
     """Check the coordinator's scholarship form. Returns clean values or raises ScholarshipError."""
     if not isinstance(body, dict):
@@ -124,8 +142,21 @@ def validate_payload(body):
     if status not in config.SCHOLARSHIP_STATES:
         raise ScholarshipError("State must be open or closed")
 
+    coverage = body.get("coverage", "unspecified")
+    if coverage not in ("unspecified", "nationwide", "province", "municipality"):
+        raise ScholarshipError("Invalid geographic coverage")
+    province = place(body.get("coverage_province", ""))
+    town = place(body.get("coverage_municipality", ""))
+    if coverage in ("province", "municipality") and not province:
+        raise ScholarshipError("Select a coverage province")
+    if coverage == "municipality" and not town:
+        raise ScholarshipError("Enter a city or municipality")
+
     return {
         "title": title,
+        "coverage": coverage,
+        "coverage_province": province if coverage in ("province", "municipality") else "",
+        "coverage_municipality": town if coverage == "municipality" else "",
         "sponsor": _text(body, "sponsor", limit=120),
         "description": _text(body, "description", required=False,
                              limit=config.SCHOLARSHIP_DESCRIPTION_MAX),

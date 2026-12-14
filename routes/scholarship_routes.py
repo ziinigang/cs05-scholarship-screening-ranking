@@ -3,7 +3,7 @@ from flask import Blueprint, jsonify, request
 
 from auth import roles
 from db import open_db
-from models.scholarship import validate_payload
+from models.scholarship import AVAILABLE, CLOSED, FULL, place, validate_payload
 from pipeline.exceptions import ScholarshipError
 from routes.common import SCHOLARSHIP_SELECT, audit, load_scholarship, scholarship_dict
 from routes.util import error
@@ -11,19 +11,39 @@ from routes.util import error
 bp = Blueprint("scholarships", __name__)
 
 COLUMNS = ("title", "sponsor", "description", "slots", "max_gwa", "income_ceiling",
-           "target_province", "deadline", "status")
+           "target_province", "deadline", "status", "coverage", "coverage_province",
+           "coverage_municipality")
 
 
 @bp.get("/api/scholarships")
 def list_scholarships():
-    """Every program with its live status. Optional ?status=Available|Full Slots|Closed and ?q=."""
+    """Browse coverage independently of the scoring target and eligibility rules."""
     wanted = (request.args.get("status") or "").strip().lower()
     text = (request.args.get("q") or "").strip().lower()
+    coverage = request.args.get("coverage", "")
+    if wanted and wanted not in (AVAILABLE.lower(), FULL.lower(), CLOSED.lower()):
+        return error("Unknown availability filter", 400)
+    if coverage not in ("", "nationwide"):
+        return error("Invalid coverage filter", 400)
+    try:
+        province = place(request.args.get("province", "")).casefold()
+        town = place(request.args.get("municipality", "")).casefold()
+    except ScholarshipError as exc:
+        return error(str(exc), 400)
+    if (town and not province) or (coverage and province):
+        return error("Choose a province for local searches or select nationwide only", 400)
     conn = open_db()
     rows = conn.execute(SCHOLARSHIP_SELECT + " ORDER BY s.id").fetchall()
     conn.close()
 
     items = [scholarship_dict(r) for r in rows]
+    if coverage:
+        items = [s for s in items if s["coverage"] == "nationwide"]
+    if province:
+        items = [s for s in items if s["coverage"] == "nationwide" or (
+            s["coverage_province"].casefold() == province and
+            (not town or s["coverage"] == "province" or
+             s["coverage_municipality"].casefold() == town))]
     if wanted:
         items = [s for s in items if s["status"].lower() == wanted]
     if text:

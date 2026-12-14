@@ -30,7 +30,15 @@
     </div>
   </div>
 
-  <p id="count" class="hint" aria-live="polite" style="margin-bottom:1rem"></p>
+  <div class="browse-options">
+    <div><label for="province">Province or coverage</label>
+      <select id="province"><option value="">All locations</option><option value="*">Nationwide only</option></select></div>
+    <div><label for="municipality">City or municipality</label>
+      <select id="municipality" disabled><option value="">All cities and municipalities</option></select></div>
+    <button id="reset" class="btn-outline" type="button">Clear filters</button>
+  </div>
+  <p class="hint">A local search includes nationwide programs. Location filters do not change eligibility or residency points.</p>
+  <p id="count" class="hint" aria-live="polite" style="margin-bottom:1rem">Loading scholarships…</p>
   <div id="msg" role="alert"></div>
   <div class="grid grid-3" id="list">
     <div class="skeleton" style="height:250px"></div>
@@ -45,29 +53,75 @@
 {% set u = session.get('user') %}
 const canApply = {{ 'false' if u and u.role != 'applicant' else 'true' }};
 let all = [];
-let status = new URLSearchParams(location.search).get('status') || '';
+const province = document.getElementById('province');
+const town = document.getElementById('municipality');
+const search = document.getElementById('q');
+const chips = [...document.querySelectorAll('[data-status]')];
+const initial = new URLSearchParams(location.search).get('status');
+let selectedStatus = chips.some(c => c.dataset.status === initial) ? initial : '';
+let revision = 0;
+let ready = false;
 
-function render() {
-  const q = document.getElementById('q').value.trim().toLowerCase();
-  const items = all.filter(p => (!status || p.status === status) &&
-    (!q || p.title.toLowerCase().includes(q) || p.sponsor.toLowerCase().includes(q)));
-  const list = document.getElementById('list');
-  list.replaceChildren(...items.map(p => programCard(p, canApply)));
-  if (!items.length) list.append(emptyState('No scholarships match', 'Try another search word or status filter.', 'search'));
-  document.getElementById('count').textContent = items.length + ' of ' + all.length + ' scholarships shown';
+function options(values) {
+  return [...new Set(values.filter(Boolean))].sort().map(v => new Option(v, v));
 }
 
-document.querySelectorAll('.chip').forEach(chip => {
-  chip.setAttribute('aria-pressed', chip.dataset.status === status);
-  chip.addEventListener('click', () => {
-    status = chip.dataset.status;
-    document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === chip));
-    render();
-  });
-});
-document.getElementById('q').addEventListener('input', render);
+function updateTowns() {
+  const names = all.filter(p => p.coverage_province === province.value).map(p => p.coverage_municipality);
+  town.replaceChildren(new Option('All cities and municipalities', ''), ...options(names));
+  town.disabled = town.options.length === 1;
+}
 
-api('/api/scholarships').then(d => { all = d.scholarships; render(); })
-  .catch(err => { document.getElementById('list').replaceChildren(); show(document.getElementById('msg'), err.message, 'error'); });
+async function render() {
+  const id = ++revision;
+  chips.forEach(c => c.setAttribute('aria-pressed', c.dataset.status === selectedStatus));
+  if (!ready) return;
+  const params = new URLSearchParams();
+  if (province.value === '*') params.set('coverage', 'nationwide');
+  else if (province.value) params.set('province', province.value);
+  if (town.value) params.set('municipality', town.value);
+  if (selectedStatus) params.set('status', selectedStatus);
+  if (search.value.trim()) params.set('q', search.value.trim());
+  const list = document.getElementById('list');
+  const count = document.getElementById('count');
+  count.textContent = 'Loading scholarships…';
+  show(document.getElementById('msg'), '');
+  try {
+    const items = params.size ? (await api('/api/scholarships?' + params)).scholarships : all;
+    if (id !== revision) return;
+    list.replaceChildren(...items.map(p => programCard(p, canApply)));
+    if (!items.length) list.append(emptyState('No matching scholarships', 'Change your location or clear the filters to see all programs.', 'search'));
+    count.textContent = items.length + ' of ' + all.length + ' scholarships shown';
+  } catch (err) {
+    if (id === revision) loadError(err);
+  }
+}
+
+function loadError(err) {
+  document.getElementById('list').replaceChildren();
+  document.getElementById('count').textContent = '';
+  show(document.getElementById('msg'), err.message, 'error');
+}
+
+chips.forEach(chip => chip.addEventListener('click', () => {
+  selectedStatus = chip.dataset.status;
+  render();
+}));
+province.addEventListener('change', () => { updateTowns(); render(); });
+town.addEventListener('change', render);
+search.addEventListener('input', render);
+document.getElementById('reset').addEventListener('click', () => {
+  search.value = province.value = selectedStatus = '';
+  history.replaceState(null, '', location.pathname);
+  updateTowns();
+  render();
+});
+
+api('/api/scholarships').then(d => {
+  all = d.scholarships;
+  province.append(...options(all.map(p => p.coverage_province)));
+  ready = true;
+  render();
+}).catch(loadError);
 </script>
 {% endblock %}

@@ -16,7 +16,8 @@ def make_client():
     patcher = patch("routes.application_routes.get_provinces",
                     return_value=["Pangasinan", "La Union", "Tarlac"])
     patcher.start()
-    app = create_app(os.path.join(tmp.name, "t.db"))
+    with patch("config.RAW_CSV", os.path.join(tmp.name, "sample.csv")):
+        app = create_app(os.path.join(tmp.name, "t.db"))
     return app.test_client(), tmp, patcher
 
 

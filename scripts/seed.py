@@ -145,11 +145,19 @@ def _add_scholarships(conn, rng, coordinator_id):
             status = "closed" if number in CLOSED_PROGRAMS else "open"
             slots = 12 if number == 1 else rng.randint(3, 15)
             title = f"{sponsor} {kind} Scholarship"
+            # Fictional browsing examples independent of the residency scoring target.
+            coverage, province, town = {
+                "Merit": ("province", "Pangasinan", ""),
+                "Need-Based": ("nationwide", "", ""),
+                "Leadership": ("municipality", "Pangasinan", "Lingayen"),
+                "STEM": ("province", "La Union", ""),
+            }[kind]
             conn.execute(
                 "INSERT INTO scholarships (title, sponsor, description, slots, max_gwa,"
-                " income_ceiling, target_province, deadline, status) VALUES (?,?,?,?,?,?,?,?,?)",
+                " income_ceiling, target_province, deadline, status, coverage, coverage_province,"
+                " coverage_municipality) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                 (title, sponsor, f"{blurb} Funded by the {sponsor}.", slots, max_gwa, ceiling,
-                 "Pangasinan", deadline.isoformat(), status))
+                 "Pangasinan", deadline.isoformat(), status, coverage, province, town))
             conn.execute("INSERT INTO audit_log (user_id, action, detail) VALUES (?,?,?)",
                          (coordinator_id, "scholarship_created", f"scholarship {number}: {title}"))
 

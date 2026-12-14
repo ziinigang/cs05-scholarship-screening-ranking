@@ -53,6 +53,20 @@
         <div><label for="target_province">Residency target province</label><input id="target_province" placeholder="Pangasinan"></div>
         <div><label for="deadline">Deadline</label><input id="deadline" type="date"></div>
       </div>
+      <label for="coverage">Geographic coverage</label>
+      <select id="coverage" aria-describedby="coverage-hint">
+        <option value="unspecified">To be confirmed</option>
+        <option value="nationwide">Nationwide</option>
+        <option value="province">Province-wide</option>
+        <option value="municipality">City or municipality</option>
+      </select>
+      <p id="coverage-hint" class="hint">For browsing only. The residency target above determines scoring.</p>
+      <div class="field-row">
+        <div hidden><label class="req" for="coverage_province">Coverage province</label>
+          <input id="coverage_province" list="provinces" maxlength="80"><datalist id="provinces"></datalist></div>
+        <div hidden><label class="req" for="coverage_municipality">City or municipality</label>
+          <input id="coverage_municipality" maxlength="80"></div>
+      </div>
       <label for="state">Accepting applications?</label>
       <select id="state"><option value="open">Open</option><option value="closed">Closed</option></select>
       <div id="form-msg" role="alert"></div>
@@ -71,6 +85,23 @@ const dialog = document.getElementById('editor');
 const f = document.getElementById('f');
 const formMsg = document.getElementById('form-msg');
 const FIELDS = ['title', 'sponsor', 'slots', 'description', 'max_gwa', 'income_ceiling', 'target_province', 'deadline', 'state'];
+FIELDS.push('coverage', 'coverage_province', 'coverage_municipality');
+const scope = document.getElementById('coverage');
+const province = document.getElementById('coverage_province');
+const town = document.getElementById('coverage_municipality');
+function updateCoverage() {
+  province.required = ['province', 'municipality'].includes(scope.value);
+  town.required = scope.value === 'municipality';
+  province.parentElement.hidden = !province.required;
+  town.parentElement.hidden = !town.required;
+}
+scope.addEventListener('change', updateCoverage);
+province.addEventListener('focus', async () => {
+  try {
+    const d = await api('/api/psgc/provinces');
+    document.getElementById('provinces').replaceChildren(...d.provinces.map(p => new Option(p, p)));
+  } catch (err) { show(formMsg, 'Province suggestions unavailable. Type the province name.', 'info'); }
+}, { once: true });
 let programs = [];
 let editing = null;
 
@@ -81,6 +112,8 @@ function openEditor(p) {
   document.getElementById('editor-title').textContent = p ? 'Edit scholarship' : 'New scholarship';
   const values = p || { slots: 10, max_gwa: '2.00', income_ceiling: 250000, target_province: 'Pangasinan', state: 'open' };
   FIELDS.forEach(k => { const n = document.getElementById(k); n.value = values[k] ?? ''; n.removeAttribute('aria-invalid'); });
+  scope.value = values.coverage || 'unspecified';
+  updateCoverage();
   show(formMsg, '');
   dialog.showModal();
   document.getElementById('title').focus();
@@ -99,6 +132,8 @@ f.addEventListener('submit', async e => {
   body.income_ceiling = body.income_ceiling.replace(/[,\s₱]/g, '');
   if (body.title.length < 3) return fail('Title must be at least 3 characters.', 'title');
   if (!body.sponsor) return fail('Sponsor is required.', 'sponsor');
+  if (province.required && !body.coverage_province) return fail('Enter a province.', province.id);
+  if (town.required && !body.coverage_municipality) return fail('Enter a city or municipality.', town.id);
   if (!/^\d+$/.test(body.slots) || Number(body.slots) < 1) return fail('Slots must be a whole number, 1 or more.', 'slots');
   if (!(Number(body.max_gwa) >= 1 && Number(body.max_gwa) <= 5)) return fail('Maximum GWA must be from 1.00 to 5.00.', 'max_gwa');
   if (!(Number(body.income_ceiling) > 0)) return fail('Income ceiling must be more than 0.', 'income_ceiling');
@@ -129,7 +164,7 @@ function row(p) {
   const name = el('td'); name.style.minWidth = '230px';
   const link = el('a', p.title); link.href = '/scholarships/' + p.id;
   link.style.fontWeight = '700'; link.style.textDecoration = 'none';
-  name.append(link, el('div', p.sponsor, 'hint'));
+  name.append(link, el('div', p.sponsor, 'hint'), el('div', coverageLabel(p), 'hint'));
   const status = el('td'); status.append(scholarshipBadge(p.status));
   const slots = el('td'); slots.style.minWidth = '170px'; slots.append(slotMeter(p.approved, p.slots));
   const rules = el('td', 'GWA ≤ ' + num2(p.max_gwa) + ' · ' + peso(p.income_ceiling), 'small');

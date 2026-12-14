@@ -4,7 +4,17 @@ import sqlite3
 
 from flask import current_app
 
-SCHEMA_VERSION = 2   # stored in PRAGMA user_version; 2 = multiple scholarships + documents
+SCHEMA_VERSION = 3
+
+# Additive upgrades after v2. Keep old programs visible without guessing their coverage.
+ADDITIONS = {
+    "scholarships": {
+        "coverage": "TEXT NOT NULL DEFAULT 'unspecified' CHECK (coverage IN "
+                    "('unspecified','nationwide','province','municipality'))",
+        "coverage_province": "TEXT NOT NULL DEFAULT ''",
+        "coverage_municipality": "TEXT NOT NULL DEFAULT ''",
+    },
+}
 
 TABLES = {
     "users": """
@@ -118,7 +128,12 @@ UPGRADED_TABLES = ("scholarships", "applications", "evaluations", "notifications
 
 
 def schema_sql():
-    tables = ";\n".join(sql.format(name=name) for name, sql in TABLES.items())
+    def definition(name, sql):
+        columns = ADDITIONS.get(name, {})
+        extra = "".join(f",\n    {key} {kind}" for key, kind in columns.items())
+        return sql.format(name=name)[:-1] + extra + ")"
+
+    tables = ";\n".join(definition(name, sql) for name, sql in TABLES.items())
     return tables + ";\n" + EXTRAS
 
 
@@ -170,13 +185,22 @@ def _upgrade(conn, existing):
 
 def init_db(conn):
     version = conn.execute("PRAGMA user_version").fetchone()[0]
+    if version > SCHEMA_VERSION:
+        raise RuntimeError("Database schema is newer than this application")
     existing = {row[0] for row in conn.execute(
         "SELECT name FROM sqlite_master WHERE type = 'table'")}
-    if version < SCHEMA_VERSION and "applications" in existing:
+    if version < 2 and "applications" in existing:
         _upgrade(conn, existing)
     conn.executescript(schema_sql())
-    conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
-    conn.commit()
+    if version < SCHEMA_VERSION:
+        with conn:
+            conn.execute("BEGIN IMMEDIATE")
+            for table, additions in ADDITIONS.items():
+                names = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+                for name, kind in additions.items():
+                    if name not in names:
+                        conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
+            conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 
 def open_db():

@@ -123,6 +123,13 @@ function emptyState(title, text, iconName) {
 }
 
 // Scholarship card used on the landing and listing pages.
+function coverageLabel(p) {
+  if (p.coverage === 'nationwide') return 'Nationwide';
+  if (p.coverage === 'province') return p.coverage_province + ' province';
+  if (p.coverage === 'municipality') return p.coverage_municipality + ', ' + p.coverage_province;
+  return 'Coverage to be confirmed';
+}
+
 function programCard(p, canApply = true) {
   const card = el('article', undefined, 'program-card');
   const top = el('div', undefined, 'row-between');
@@ -140,7 +147,7 @@ function programCard(p, canApply = true) {
   else { apply.setAttribute('aria-disabled', 'true'); apply.classList.add('btn-ghost'); }
   actions.append(view);
   if (canApply) actions.append(apply);
-  card.append(top, h, meta, slotMeter(p.approved, p.slots), actions);
+  card.append(top, h, el('div', coverageLabel(p), 'hint'), meta, slotMeter(p.approved, p.slots), actions);
   return card;
 }
 
