@@ -31,6 +31,7 @@ class TestAuth(unittest.TestCase):
             "/api/auth/register",
             json={
                 "name": "Ana Cruz",
+                "policy_accepted": True,
                 "email": "ana@x.test",
                 "password": "longenough"
             }
@@ -49,6 +50,7 @@ class TestAuth(unittest.TestCase):
         )
 
         ok = {
+            "policy_accepted": True,
             "name": "Ana Cruz",
             "email": "ana@x.test",
             "password": "longenough"
@@ -376,6 +378,7 @@ class TestEvaluationsAndNotice(unittest.TestCase):
             "/api/auth/register",
             json={
                 "name": "Notification Applicant",
+                "policy_accepted": True,
                 "email": email,
                 "password": "longenough"
             }
@@ -490,6 +493,7 @@ class TestEvaluationsAndNotice(unittest.TestCase):
             "/api/auth/register",
             json={
                 "name": "Another Applicant",
+                "policy_accepted": True,
                 "email": "another.applicant@test.com",
                 "password": "longenough"
             }

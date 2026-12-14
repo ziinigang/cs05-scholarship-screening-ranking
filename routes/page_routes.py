@@ -8,6 +8,8 @@ PUBLIC_PAGES = {
     "/": "index.html",
     "/login": "login.html",
     "/register": "register.html",
+    "/privacy": "privacy.html",
+    "/terms": "terms.html",
     "/scholarships": "scholarships.html",
     "/architecture": "architecture.html",
     "/compare": "compare.html",

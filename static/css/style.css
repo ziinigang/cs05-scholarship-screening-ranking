@@ -261,6 +261,10 @@ input:focus, select:focus, textarea:focus {
 input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--bad); }
 input:disabled, select:disabled, textarea:disabled { opacity: .65; cursor: not-allowed; background: var(--surface-2); }
 .field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0 1.1rem; }
+.agreement { display: flex; align-items: flex-start; gap: .7rem; cursor: pointer; }
+.agreement input { width: 1.25rem; min-height: 1.25rem; flex: none; accent-color: var(--forest); }
+.policy { max-width: 48rem; margin-inline: auto; line-height: 1.65; overflow-wrap: anywhere; }
+.policy h2 { margin-top: 1.5rem; }
 .form-actions { display: flex; gap: .7rem; flex-wrap: wrap; margin-top: 1.4rem; align-items: center; }
 .input-icon { position: relative; }
 .input-icon .icon { position: absolute; left: .85rem; top: 50%; transform: translateY(-50%); color: var(--muted); }

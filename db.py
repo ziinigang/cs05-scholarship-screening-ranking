@@ -4,10 +4,14 @@ import sqlite3
 
 from flask import current_app
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 # Additive upgrades after v2. Keep old programs visible without guessing their coverage.
 ADDITIONS = {
+    "users": {
+        "policy_accepted_at": "TEXT",
+        "policy_version": "TEXT",
+    },
     "scholarships": {
         "funding_type": "TEXT CHECK (funding_type IN ('public','private'))",
         "coverage": "TEXT NOT NULL DEFAULT 'unspecified' CHECK (coverage IN "

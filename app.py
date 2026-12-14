@@ -33,7 +33,9 @@ def create_app(db_path=None, auto_seed=True):
         seed(app.config["DB_PATH"])
 
     # Values the templates read (document checklist) come from config, not copied into HTML.
-    app.jinja_env.globals.update(DOCUMENT_TYPES=config.DOCUMENT_TYPES,
+    app.jinja_env.globals.update(POLICY_VERSION=config.POLICY_VERSION,
+                                 PRIVACY_CONTACT=os.environ.get("PRIVACY_CONTACT", "").strip(),
+                                 DOCUMENT_TYPES=config.DOCUMENT_TYPES,
                                  REQUIRED_DOCUMENTS=config.REQUIRED_DOCUMENTS)
 
     from routes import (

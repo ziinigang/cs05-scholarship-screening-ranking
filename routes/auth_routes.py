@@ -5,6 +5,7 @@ import sqlite3
 from flask import Blueprint, jsonify, request, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
+import config
 from db import open_db
 from routes.util import error
 
@@ -31,11 +32,16 @@ def register():
         return error("Enter a valid email address", 400)
     if len(password) < 8:
         return error("Password must be at least 8 characters", 400)
+    if body.get("policy_accepted") is not True:
+        return error("Acknowledge the Privacy Notice and agree to the Terms of Use.", 400)
+    if body.get("policy_version", config.POLICY_VERSION) != config.POLICY_VERSION:
+        return error("The policies have changed. Reload and review them before registering.", 400)
     conn = open_db()
     try:
         cur = conn.execute(
-            "INSERT INTO users (name, email, role, password_hash) VALUES (?,?,'applicant',?)",
-            (name, email, generate_password_hash(password)))
+            "INSERT INTO users (name, email, role, password_hash, policy_accepted_at, policy_version)"
+            " VALUES (?,?,'applicant',?,CURRENT_TIMESTAMP,?)",
+            (name, email, generate_password_hash(password), config.POLICY_VERSION))
         conn.commit()
     except sqlite3.IntegrityError:
         conn.close()
