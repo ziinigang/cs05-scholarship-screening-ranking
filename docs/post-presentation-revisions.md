@@ -1,8 +1,8 @@
 # CS-05 post-presentation revision report
 
-**14 December 2026 · Local branch `feature/post-presentation-revisions` · Base `main` at `f312b75`**
+**Updated 16 December 2026 · Local branch `feature/post-presentation-revisions` · Base `main` at `f312b75`**
 
-All four revisions were implemented and tested locally. The branch has not been pushed, merged or deployed. No live provider, real inbox or production database was used. The terms and notice require institutional review. Use fictional application records and document images.
+The [Revision 1.1 geographic integration report](psgc-integration.md) records the follow-up to `e578513`, the source comparison and browser verification. The original four revisions were implemented and tested locally. The branch has not been pushed, merged or deployed. No real email or production database was used. Public PSGC sources were contacted separately for Revision 1.1. The terms and notice require institutional review. Use fictional application records and document images.
 
 ## Starting point
 
@@ -28,20 +28,20 @@ python -m flask --app app run --port 5050
 
 Open [the local application](http://127.0.0.1:5050). Use the sample credentials in README section 12. Use separate browser profiles or log out between roles. The fresh demonstration includes preverified fictional applicant accounts. New registrations still require a valid link. Stop the server with Ctrl+C. Keep the demo folder private and separate from real records.
 
-## Revision 1 — Location-based browsing
+## Revision 1 and 1.1 — Geographic coverage
 
-**Purpose.** Applicants need to find places served by a program. Reusing the scoring province for this would misrepresent coverage.
+Originally, public filters listed only names entered on programs. Revision 1.1 replaces that list with the full PSA Q3 2026 hierarchy. [Source data, API examples, checks and limitations](psgc-integration.md) are included separately. The [provider comparison](psgc-provider-comparison.csv) records differences from the older third-party service.
 
-**Implementation.** The coordinator chooses unspecified, nationwide, province or municipality/city coverage. `models/scholarship.py` normalizes the values and requires a province for either local scope and a town for municipal coverage. `routes/scholarship_routes.py` combines the filters. The form in `templates/manage-scholarships.html` suggests provinces from the existing authenticated PSGC endpoint and permits typed names if it is unavailable. The public filters in `templates/scholarships.html` read the configured programs. They do not require a live lookup. The shared card helper and detail view display coverage.
+Browse, Manage scholarships and Apply share `static/js/geography.js` and `templates/_geography.html`. They load `GET /api/psgc/directory` from Flask. The source is a checksum-verified local snapshot. Location inputs never require external requests. The backend checks string codes and parent relationships and preserves unconfirmed legacy names.
 
-A province search includes local programs anywhere in that province and nationwide programs. A city search also retains programs serving the whole province or country. Nationwide only returns programs explicitly marked nationwide. Unspecified coverage remains visible without a geographic filter. Names are compared after whitespace normalization and case folding. Town names are entered by the coordinator. The system does not verify official municipal boundaries or all name spellings.
+A region includes its local programs and nationwide programs. A province includes its own programs, dependent localities and nationwide programs. A city or municipality includes its exact matches, its applicable province and nationwide programs. Independent cities do not inherit province coverage. Unspecified and unresolved coverage remains visible without a location filter. The residency target remains a separate scoring rule.
 
 **Manual check**
 
-1. As coordinator, create three available programs using the same search word. Set one nationwide, one for Pangasinan and one for Lingayen in Pangasinan. Set the third program's scoring province to Tarlac. Save and reopen each record.
-2. On Browse Scholarships search for that word, choose Available and Pangasinan, then Lingayen. All three should match. Choose Nationwide only and expect just the first one.
-3. Add an unmatched search word. Check the empty message, then Clear filters. Ensure search, status, funding, province and town reset. Repeat at a phone width and with keyboard navigation.
-4. Open the municipal program. Verify the coverage and scoring province are separate. A student from outside the coverage can still submit if otherwise allowed. A municipality parameter without a province returns HTTP 400.
+1. As coordinator, create three available programs with the same search word. Select Nationwide, Ilocos Region → Pangasinan, and Ilocos Region → Pangasinan → Lingayen respectively. Set the third scoring province to Tarlac. Reopen each record.
+2. Search for the word on Browse Scholarships. Select Available, Ilocos Region, Pangasinan, then Lingayen. Check for all three. Choose Urdaneta City and expect two, then Nationwide only and expect one.
+3. Choose NCR → Pateros or CAR → No province → Baguio City. Search for an unmatched term and check the empty message. Clear filters resets the location, search, status and funding controls.
+4. Verify that applicants can submit their actual residence, including cities without a province. The directory confirms the location exists. Staff still review proof of residence.
 
 ## Revision 2 — Public and private awards
 
@@ -74,7 +74,7 @@ The drafts draw on the [Philippine Data Privacy Act of 2012, particularly sectio
 
 1. Open Register while signed out. Read both drafts using the keyboard. Verify the original form remains open, the checkbox is unchecked and the contact is marked pending if unconfigured.
 2. Enter fictional registration details and submit without agreement. Check the inline error and focus. Use the API test in [test_privacy.py](../tests/test_privacy.py) to check missing, false, string, numeric and stale inputs without creating accounts.
-3. Accept and submit once. Verify the account is created even with email disabled. In the isolated database inspect only the agreement fields for that account. Confirm a non-null timestamp and `draft-2026-12-14`.
+3. Accept and submit once. Verify the account is created even with email disabled. In the isolated database inspect only the agreement fields for that account. Confirm a non-null timestamp and `draft-2026-12-16` for new accounts. Prior agreement versions remain unchanged.
 4. Sign in to an older sample account. Verify it still works and the migration has left its missing agreement fields empty.
 
 ## Revision 4 — Email verification and notices
@@ -117,17 +117,18 @@ A link lasts 30 minutes. Resend is restricted to the signed-in applicant's own a
 | 5 | `users.policy_accepted_at`, `policy_version` | Null, with no invented acceptance |
 | 6 | `users.email_verified_at`, `verification_token_hash`, `verification_expires_at`, `verification_sent_at`, `verification_window_at`, `verification_count` | Null dates and hash, zero attempts. Link and limit times use Unix seconds. |
 | 6 | `notifications.evaluation_id`, `email_status`, `email_provider_id` | Null references and provider IDs, unknown outcome |
+| 7 | `scholarships.coverage_code`, `applications.locality_code` | Nullable ten-digit text identifiers. Only unambiguous matches are filled. No existing names, rankings or decisions are edited. |
 
 1. Stop writers, back up the database consistently together with uploads and generated reports, and prove a restore works in a separate folder. Rehearse there first. Do not run the explicit reset command `python -m scripts.seed` on a database you want to keep.
-2. `db.init_db` reads `PRAGMA user_version`. It retains the earlier pre-v2 upgrade for old layouts. Starting from version 2, it checks column names, adds missing fields and commits the new version. Reopening version 6 does not repeat the changes. The old version of the app is not a downgrade tool.
-3. Compare application identifiers, scores, rankings, documents, decisions, notices and audit rows before and after. Check `PRAGMA user_version` equals 6, `PRAGMA integrity_check` returns ok, and `PRAGMA foreign_key_check` returns no rows. Verify another restart leaves the records unchanged.
+2. `db.init_db` reads `PRAGMA user_version`. It retains the earlier pre-v2 upgrade for old layouts. Starting from version 2, it checks column names, adds missing fields and commits the new version. Reopening version 7 does not repeat the changes. The old version of the app is not a downgrade tool.
+3. Compare application identifiers, scores, rankings, documents, decisions, notices and audit rows before and after. Check `PRAGMA user_version` equals 7, `PRAGMA integrity_check` returns ok, and `PRAGMA foreign_key_check` returns no rows. Verify another restart leaves the records unchanged.
 4. Review unknown coverage and funding, student-number quality, and any existing conflicting awards with authorized staff. Do not fabricate confirmations. If a migration or comparison fails, keep writers stopped and restore the verified pre-upgrade backup with the matching software before reopening.
 
 Automatic demo setup checks all eight tables under a write lock. This protects CSV-only databases that have no user accounts. It generates its sample input in a temporary directory. Existing databases, including old demonstration accounts, receive no automatic verification. The new demo fixture explicitly marks newly inserted fictional applicants verified for offline practice. The old reserved test addresses cannot receive mail. Use a separate fresh demo rather than resetting an old one.
 
 ## Verification record
 
-The baseline ran on an isolated copy of the starting revision. Subsequent checks used temporary SQLite databases and mock external calls. Focused runs overlap and should not be added to the full-suite total.
+The results below include the original four revisions and the geographic follow-up. The initial baseline ran on an isolated copy of the starting revision. Subsequent checks used temporary SQLite databases and mock external calls. Focused runs overlap and should not be added to the full-suite total.
 
 | Check | Passed | Failures / errors |
 |---|---:|---:|
@@ -138,15 +139,18 @@ The baseline ran on an isolated copy of the starting revision. Subsequent checks
 | Verification, services, applicant, notice and privacy | 49 | 0 / 0 |
 | Migration, seed and full journey | 9 | 0 / 0 |
 | Upload cleanup and regression | 19 | 0 / 0 |
-| Final discovery, 105.815 seconds | **164** | **0 / 0** |
+| Original post-presentation discovery | 164 | 0 / 0 |
+| Revision 1.1 discovery | **176** | **0 / 0** |
 
 The final run had zero skips and no temporary-file warnings. [Test names and final output](revision-test-results.txt) are included. The migration test constructed a populated v2 fixture and compared every original column across eight tables after repeated initialization. Both fresh and migrated schemas passed integrity and foreign-key checks. The real development and deployed databases were not migrated in this session.
 
-Chrome headless checks on a temporary local server at 390 and 1344 CSS pixels covered combined browsing and reset, required coordinator funding and municipal creation with mocked province suggestions, unchecked agreement feedback and focus, simulated registration, and confirmation with an intercepted test link. They checked page overflow. These checks do not certify screen reader support, physical mobile devices, other browsers or a running Render deployment. The separate mail test remains open.
+The 14 December Chrome headless checks on a temporary local server at 390 and 1344 CSS pixels covered combined browsing and reset, required coordinator funding and municipal creation with mocked province suggestions, unchecked agreement feedback and focus, simulated registration, and confirmation with an intercepted test link. They checked page overflow. These checks do not certify screen reader support, physical mobile devices, other browsers or a running Render deployment. The separate mail test remains open.
+
+The 16 December [geographic walkthrough](psgc-integration.md) and `python -m tests.geography_browser` cover both widths using the bundled release. The new upgrade test also checks every original column across all eight populated v6 tables.
 
 ## Files and code map
 
-Paths are relative to the repository root. Names within a directory are grouped below. Use the Git commands below for the exact diff.
+For follow-up files see the [Revision 1.1 inventory](psgc-integration.md). The following table describes the first four revisions. Paths are relative to the repository root. Names within a directory are grouped below. Use the Git commands below for the exact diff.
 
 | Area | Created | Modified |
 |---|---|---|
@@ -160,8 +164,8 @@ Paths are relative to the repository root. Names within a directory are grouped 
 
 | Caller | New or changed surface |
 |---|---|
-| Public | `GET /privacy`, `/terms`, `/verify-email`. `POST /api/auth/register` checks agreement and email format. `POST /api/auth/verify-email` consumes a link. `GET /api/scholarships` combines `q`, `status`, `funding_type`, `province`, `municipality` or nationwide coverage. Program list and detail return coverage and type. |
-| Signed-in user | Login and `GET /api/auth/me` return `email_verified`. Existing province lookup serves the coordinator form. |
+| Public | `GET /privacy`, `/terms`, `/verify-email`. `POST /api/auth/register` checks agreement and email format. `POST /api/auth/verify-email` consumes a link. `GET /api/scholarships` combines `q`, `status`, `funding_type`, `region_code`, `province_code`, `locality_code` or nationwide coverage. Program list and detail return coverage and type. |
+| Signed-in user | Login and `GET /api/auth/me` return `email_verified`. The original province list remains available to signed-in clients. All selectors use the public directory. |
 | Applicant | `POST /api/auth/resend-verification` is account-bound. `POST /api/applications` requires confirmation. Own application responses include funding. Applicant withdrawal through `DELETE /api/applications/:id` is limited to pending submissions, matching the UI. |
 | Coordinator | `POST /api/scholarships` and `PUT /api/scholarships/:id` validate classification and geography. `POST /api/applications/:id/notify` reports the saved notice and email outcome separately. |
 | Committee | `POST /api/evaluations` serializes capacity and public approval checks. Both staff roles see funding in application lists, details and JSON rankings. CSV format is preserved. |
@@ -170,7 +174,7 @@ For a presentation, follow one request from the page to its Flask route, then to
 
 ## Review and merge
 
-The local history begins at `f312b75`. The location, classification, policy and mail commits are `2d26c22`, `7535dfd`, `fb71f69` and `0545239`. Commit `8b1ee82` guards startup against seeding over imported records. Commit `bef498b` adds workflow and migration regression coverage. The documentation commit contains this report.
+The local history begins at `f312b75`. The location, classification, policy and mail commits are `2d26c22`, `7535dfd`, `fb71f69` and `0545239`. Commit `8b1ee82` guards startup against seeding over imported records. Commit `bef498b` adds workflow and migration regression coverage. The original report was committed as `e578513`. Revision 1.1 follows on the same branch.
 
 1. Inspect the branch and files. Confirm there are no unreviewed changes. Check that `main` is still the intended base.
 2. Use the virtual environment and run the complete suite. Rehearse the four walkthroughs and migration checks. Review the draft policies, pending owner decisions, email configuration and operational limitations separately.

@@ -536,6 +536,10 @@ dialog::backdrop { background: rgba(5, 20, 10, .55); backdrop-filter: blur(2px);
 .browse-options > div { min-width: 0; }
 .browse-options label { margin-top: 0; }
 .browse-options button { min-height: 46px; justify-self: start; }
+.geo-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr)); gap: .7rem; }
+.geo-field, .geo-field select { min-width: 0; max-width: 100%; }
+.geo-field select { text-overflow: ellipsis; }
+.geo-fields + .hint:empty { display: none; }
 .chip-group { display: flex; gap: .35rem; flex-wrap: wrap; }
 .chip { --btn-bg: var(--surface); --btn-ink: var(--ink-2); --btn-line: var(--line-strong); min-height: 38px; font-size: .86rem; }
 .chip[aria-pressed="true"] { --btn-bg: var(--g-800); --btn-ink: #fff; --btn-line: var(--g-800); }
@@ -914,7 +918,7 @@ pre.mermaid { background: var(--surface); padding: 1rem; border: 1px solid var(-
   <div class="card arch-layer"><b>Frontend</b>
     <div class="arch-items">
       <div class="arch-item live">Landing page<small>Live stats, open programs, stage tabs, FAQ</small></div>
-      <div class="arch-item live">Scholarship listing and details<small>Search, location, funding, availability and slots</small></div>
+      <div class="arch-item live">Scholarship listing and details<small>Region, province, city or municipality, funding, availability and search</small></div>
       <div class="arch-item live">Login and registration<small>Privacy Notice, Terms of Use, email confirmation and resend</small></div>
       <div class="arch-item live">Application form<small>Validation, image drop zones with preview</small></div>
       <div class="arch-item live">Applicant dashboard<small>Status timeline, documents, score breakdown</small></div>
@@ -941,10 +945,10 @@ pre.mermaid { background: var(--surface); padding: 1rem; border: 1px solid var(-
   </div>
   <div class="arch-link">SQL with ? placeholders · file storage for images</div>
 
-  <div class="card arch-layer"><b>Data · SQLite schema 6</b>
+  <div class="card arch-layer"><b>Data · SQLite schema 7</b>
     <div class="arch-items">
-      <div class="arch-item live">users<small>Policy version and timestamp, verification time, token hash, expiry and limits</small></div><div class="arch-item live">scholarships<small>Coverage, funding and separate residency target</small></div>
-      <div class="arch-item live">applications<small>unique per (scholarship, student no.)</small></div>
+      <div class="arch-item live">users<small>Policy version and timestamp, verification time, token hash, expiry and limits</small></div><div class="arch-item live">scholarships<small>coverage_code, funding and separate residency target</small></div>
+      <div class="arch-item live">applications<small>locality_code, saved names and uniqueness by program and student number</small></div>
       <div class="arch-item live">documents<small>image metadata; files in data/uploads</small></div>
       <div class="arch-item live">evaluations<small>latest_decisions identifies current awards</small></div><div class="arch-item live">notifications<small>In-system notice, evaluation reference, email status and provider ID</small></div>
       <div class="arch-item live">audit_log</div><div class="arch-item live">pipeline_runs</div>
@@ -956,7 +960,7 @@ pre.mermaid { background: var(--surface); padding: 1rem; border: 1px solid var(-
 
   <div class="card arch-layer"><b>External APIs and payments</b>
     <div class="arch-items">
-      <div class="arch-item live">PSGC provinces API<small>Province list and check; 5 s timeout; cached 24 h</small></div>
+      <div class="arch-item live">PSA PSGC publication<small>2026 Q3 workbook. The maintenance command checks the release hash and falls back to a pinned mirror.</small></div>
       <div class="arch-item simulated">Resend email API<small>Verification and decision email. Requires a key, authorized sender and app origin. Simulation sends nothing.</small></div>
       <div class="arch-item planned">Payments<small>Not needed: the system collects no money</small></div>
     </div>
@@ -969,6 +973,18 @@ pre.mermaid { background: var(--surface); padding: 1rem; border: 1px solid var(-
       → <b class="live"><a href="https://cs05-scholarship-screening-ranking.onrender.com" target="_blank" rel="noopener noreferrer">Project URL</a></b>
     </div>
     <p class="hint">Run <code>gunicorn wsgi:app</code> after review. Free hosting can lose local records and images on restart. Automatic demo seeding runs only on an empty database.</p>
+  </div>
+
+  <h2 style="margin-top:1.6rem">Geographic directory</h2>
+  <div class="card">
+    <div class="stage-flow"><b>Reviewed PSA release</b> → <b>Validate codes, totals and SHA-256</b> → <b>Local JSON</b>
+      → <b>Flask memory cache</b> → <b>GET /api/psgc/directory</b> → <b>Three cascading selectors</b></div>
+    <p>As of 30 September 2026 the directory contains 18 regions, 82 provinces, 149 cities and 1,493 municipalities.
+      The browser caches it for 24 hours. The application keeps serving the bundled version during provider outages.
+      The refresh command contacts the sources without sending any applicant data.</p>
+    <p>The region leads to a province and then a city or municipality. Locations without a province link directly
+      to their region. A local search includes applicable wider coverage and nationwide awards.
+      The scoring target stays separate. The directory validates place identity, while staff review proof of residence.</p>
   </div>
 
   <h2 style="margin-top:1.6rem">Processing pipeline</h2>
@@ -984,7 +1000,7 @@ pre.mermaid { background: var(--surface); padding: 1rem; border: 1px solid var(-
       <ol>
         <li>Registration saves the agreement time and policy version. Resend can send a single-use link valid for 30 minutes. Confirmation consumes its hash.</li>
         <li>The applicant filters available programs by coverage and funding and clicks Apply. Location filters have no effect on eligibility.</li>
-        <li>The form loads provinces from <code>GET /api/psgc/provinces</code> (cached PSGC data).</li>
+        <li>The form and coordinator editor reuse the full directory. The server checks each parent and stores a ten-digit code when the location is confirmed.</li>
         <li><code>POST /api/applications</code> requires a verified account and checks the fields with <code>check_row</code> and that the program is still Available.</li>
         <li>Each image goes to <code>POST /api/applications/:id/documents</code>; the server reads its signature, size and type.</li>
         <li>The application is saved as Pending; the dashboard shows what is still missing.</li>
@@ -1010,7 +1026,7 @@ pre.mermaid { background: var(--surface); padding: 1rem; border: 1px solid var(-
     <div class="card"><b>4. Managing programs and slots</b>
       <ol>
         <li>The coordinator creates or edits a program on Manage scholarships.</li>
-        <li><code>validate_payload</code> checks funding, geographic coverage, title, slots, GWA, ceiling, deadline and state.</li>
+        <li><code>validate_payload</code> checks funding, PSGC hierarchy, title, slots, GWA, ceiling, deadline and state.</li>
         <li>The status is computed each time: Closed (closed or past deadline), Full Slots (approved ≥ slots) or Available.</li>
         <li>A program with applications can be closed but not deleted.</li>
       </ol>

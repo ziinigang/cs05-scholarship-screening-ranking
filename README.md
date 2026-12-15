@@ -12,6 +12,8 @@ A centralized Python/Flask system that manages **multiple scholarship programs**
 - **Repository:** https://github.com/ziinigang/cs05-scholarship-screening-ranking
 - **Architecture page:** `/architecture` on the live site, and [`docs/architecture.html`](docs/architecture.html) in this repository
 
+**Revision 1.1** · [Directory sources, API examples, browser checks and manual walkthrough](docs/psgc-integration.md).
+
 **Post-presentation branch** · [Implementation report, walkthroughs, limitations and review steps](docs/post-presentation-revisions.md). Use fictional records only. Screenshots in this README are from the original presentation.
 
 ![Landing page](docs/screenshots/landing.png)
@@ -57,7 +59,8 @@ A centralized Python/Flask system that manages **multiple scholarship programs**
 
 ### Award and location rules
 
-- A province search includes its city and municipality programs, province-wide programs and nationwide programs. Selecting a town narrows local matches while keeping wider coverage. Nationwide only excludes local programs. Unspecified coverage appears when location is unrestricted. PSGC gives coordinators province suggestions. Town names come from configured programs.
+- Choose Region, Province, then City or municipality from the complete local PSGC directory. Pateros, independent cities and other locations without a province are reached directly under their region. Choose **No province** in a region with both kinds of locations.
+- Region includes all programs serving that region. Province includes that province and its dependent cities and municipalities. A town includes its own programs and the applicable province. All geographic searches include nationwide programs. Nationwide only returns just those programs. Unspecified and unresolved coverage remains visible without geographic filtering.
 - Coverage does not affect eligibility or residency points. The scoring field remains `target_province`.
 - A student may apply to several public programs. Only the latest **Approve** decision for each application counts. Pending, Hold, Reject and Waitlist consume no award or slot. One current public award and multiple private awards can coexist, subject to program rules.
 - The committee approval transaction checks the registered account or the trimmed, case-insensitive student number, including paper CSV records. It excludes the same application. Unknown funding requires coordinator review before approval or when a matching existing award could be public. This check covers only records in this database. A rank or slot conflict never creates a decision automatically.
@@ -80,9 +83,9 @@ A centralized Python/Flask system that manages **multiple scholarship programs**
 |---|---|
 | Language and runtime | Python 3.11 or newer (revision tests ran on 3.14.7) |
 | Framework | Flask 3.1.3 (blueprints, Jinja templates, sessions) |
-| Database | SQLite (schema version 6, `PRAGMA user_version`) |
+| Database | SQLite (schema version 7, `PRAGMA user_version`) |
 | Frontend | HTML, CSS, vanilla JavaScript; Mermaid 10 from jsDelivr on the Pipeline page; Plus Jakarta Sans and Fraunces fonts, self-hosted in `static/fonts` (SIL Open Font License) |
-| Testing | `unittest` and `unittest.mock` (164 tests) |
+| Testing | `unittest` and `unittest.mock` (176 tests) |
 | Production server | Gunicorn 22.0.0 |
 | Hosting | Render free web service |
 
@@ -97,7 +100,7 @@ Installed Python modules (requirements.txt plus packaging, which is automaticall
 | itsdangerous | 2.2.0 | Signed session cookies |
 | click | 8.5.1 | Flask command line |
 | blinker | 1.9.0 | Flask signals |
-| requests | 2.34.2 | PSGC and Resend API calls |
+| requests | 2.34.2 | PSGC publication refresh and Resend requests |
 | urllib3 | 2.8.0 | Used by requests |
 | certifi | 2026.11.20 | TLS certificates for requests |
 | charset-normalizer | 3.5.3 | Used by requests |
@@ -123,7 +126,9 @@ flowchart TB
   BE --> FS[[uploads beside the database]]
   SV -->|single-use digest and expiry| DB
   BE -->|award checks and notification outcomes| DB
-  SV -->|HTTPS, 5 s timeout, 24 h cache| PSGC[PSGC provinces API]
+  PSA[PSA Q3 2026 workbook or pinned mirror] -->|manual refresh and validation| GEO[(Local PSGC JSON)]
+  GEO -->|verified snapshot| SV
+  SV -->|directory cached for 24 h by browser| FE
   SV -->|HTTPS, 8 s timeout| RS[Resend · verification and decisions]
 ```
 
@@ -201,14 +206,15 @@ Status codes used: 200, 201, 204, 302 (pages), 400, 401, 403, 404, 409, 413, 429
 | POST | `/api/auth/logout` | Sign out | – | `204` | Any |
 | GET | `/api/auth/me` | Current user and `email_verified` | – | `200 {"id":21,"role":"committee",...}` / `401` | Any |
 | GET | `/api/stats` | Totals for the landing page | – | `{"scholarships":20,"available":16,"total_slots":198,...}` | P |
-| GET | `/api/scholarships` | Combine `q`, `status`, `funding_type`, `province`, `municipality` or choose `coverage=nationwide` | – | `{"scholarships":[{"id":1,"status":"Available","slots":12,"approved":6,...}]}` | P |
+| GET | `/api/scholarships` | Combine `q`, `status`, `funding_type`, `region_code`, `province_code`, `locality_code` or choose `coverage=nationwide` | – | `{"scholarships":[{"id":1,"status":"Available","slots":12,"approved":6,...}]}` | P |
 | GET | `/api/scholarships/:id` | Program with coverage fields, `funding_type` and slot counts | – | `{"id":1,"title":"Provincial Government Merit Scholarship",...}` / `404` | P |
-| POST | `/api/scholarships` | Create a program | `title, sponsor, slots, funding_type, coverage, coverage_province, coverage_municipality, max_gwa, income_ceiling, target_province, deadline, state, description` | `201 {"id":21,"status":"Available",...}` / `400` | C |
+| POST | `/api/scholarships` | Create a program | `title, sponsor, slots, funding_type, coverage, region_code, province_code, locality_code, max_gwa, income_ceiling, target_province, deadline, state, description` | `201 {"id":21,"status":"Available",...}` / `400` | C |
 | PUT | `/api/scholarships/:id` | Edit, close or reopen a program | same as POST | `200 {...}` / `409` if slots < approved or reclassification conflicts | C |
 | DELETE | `/api/scholarships/:id` | Delete a program without applications | – | `204` / `409` | C |
-| GET | `/api/psgc/provinces` | Province list from PSGC (cached) | – | `{"provinces":["Abra",...]}` / `503` | Any |
+| GET | `/api/psgc/directory` | Full public PSGC snapshot, parent codes, counts and source | – | `200` or `304` with matching ETag, `503` on invalid snapshot | P |
+| GET | `/api/psgc/provinces` | Legacy sorted names from the same directory | – | `{"provinces":["Abra",...]}` / `503` | Any |
 | GET | `/api/document-types` | Document checklist | – | `{"document_types":[{"doc_type":"gwa_proof","required":true,...}]}` | P |
-| POST | `/api/applications` | Apply after verification (403 otherwise) | `scholarship_id, student_no, name, gwa, income, province, municipality, essay_score (optional)` | `201 {"id":44,"status":"pending","tracking_status":"Pending"}` / `400` / `404` / `409` | A |
+| POST | `/api/applications` | Apply after verification (403 otherwise) | `scholarship_id, student_no, name, gwa, income, region_code, province_code (if applicable), locality_code, essay_score (optional)` | `201 {"id":44,"status":"pending","tracking_status":"Pending"}` / `400` / `404` / `409` | A |
 | GET | `/api/my-applications` | All my applications with status, documents, breakdown | – | `{"applications":[{"tracking_status":"Under Review","documents_missing":[],...}]}` | A |
 | GET | `/api/my-application` | My latest application | – | `{...}` / `404` | A |
 | PUT | `/api/applications/:id` | Edit my pending application | same as POST | `200 {"id":44,"status":"pending"}` / `409` | A |
@@ -231,7 +237,7 @@ Status codes used: 200, 201, 204, 302 (pages), 400, 401, 403, 404, 409, 413, 429
 | GET | `/api/pipeline/runs` | Last run per stage | – | `{"run_id":"...","stages":[{"stage":"Acquire","status":"done",...}]}` | M, C |
 | GET | `/api/health` | Health check | – | `{"status":"ok"}` | P |
 
-Funding is required on create and edit (`public` or `private`). Coverage is `unspecified`, `nationwide`, `province` or `municipality`. Supply the corresponding coverage names for local programs. A municipality search requires a province. Nationwide only cannot be combined with location names. Status accepts Available, Full Slots and Closed. Invalid combinations return 400. Example [local query](http://127.0.0.1:5050/api/scholarships?province=Pangasinan&municipality=Lingayen&funding_type=public&status=Available).
+Funding is required on create and edit (`public` or `private`). Coverage is `unspecified`, `nationwide`, `province` or `municipality`. Use string codes to retain leading zeros. The server checks supplied parents and accepts unambiguous legacy name pairs. Region alone is a browsing filter. Nationwide only excludes other geographic choices. Status accepts Available, Full Slots and Closed. Invalid hierarchies return 400. Try [Urdaneta City](http://127.0.0.1:5050/api/scholarships?region_code=0100000000&province_code=0105500000&locality_code=0105546000&funding_type=public&status=Available) or [Pateros](http://127.0.0.1:5050/api/scholarships?locality_code=1381701000).
 
 **Sample ranking** from `GET /api/rankings?scholarship_id=1` (selected fields from the first item). The total uses unrounded inputs. Displayed components are rounded separately.
 
@@ -255,7 +261,7 @@ Funding is required on create and edit (`public` or `private`). Coverage is `uns
   "id": 1, "title": "Provincial Government Merit Scholarship", "sponsor": "Provincial Government",
   "slots": 12, "approved": 6, "remaining_slots": 6, "applicants": 18, "status": "Available",
   "state": "open", "max_gwa": 1.75, "income_ceiling": 250000.0, "target_province": "Pangasinan",
-  "coverage": "province", "coverage_province": "Pangasinan", "coverage_municipality": "",
+  "coverage": "province", "coverage_code": "0105500000", "coverage_province": "Pangasinan", "coverage_municipality": "",
   "funding_type": "public"
 }
 ```
@@ -264,10 +270,12 @@ Funding is required on create and edit (`public` or `private`). Coverage is `uns
 
 | API | Link | Used for | Key | Failure handling |
 |---|---|---|---|---|
-| PSGC (Philippine Standard Geographic Code) | https://psgc.gitlab.io/api/ | Province dropdown and residency check | No | 5 s timeout, `raise_for_status()`, 24-hour cache; when it is down the form switches to a typed province and the application is still accepted |
+| Philippine Standard Geographic Code | [PSA Q3 2026 release](https://psa.gov.ph/classification/psgc) | Geographic directory for browsing, management and applications | Public workbook | Verified JSON in the repository, loaded once per process, browser cache 24 hours. Refresh uses 5 s connect and 20 s read timeouts. |
 | Resend | https://resend.com/docs | Account confirmation and committee decisions | Key, verified sender and application origin in section 11 | 8 s timeout. Missing configuration simulates without sending. A provider ID records acceptance. Confirm delivery separately |
 
-Both are called only from the backend (`services/psgc.py`, `services/email.py`) and are replaced with `unittest.mock.patch` in tests.
+The [third-party GitLab API](https://psgc.gitlab.io/api/) serves June 2022 data and is excluded from the current directory. [PSA's documented API](https://psa.gov.ph/classifications-api/psgc) requires a token and its listed versions stop at Q2 2024. The local release uses the 30 September 2026 publication, released 12 October, with 18 regions, 82 provinces, 149 cities and 1,493 municipalities. The direct workbook URL returned 403 during verification. The [pinned mirror](https://github.com/rbillyjames0221/psgc-api/blob/983285a08dc9929c65f020dd59f632818cd91333/seed/PSGC-3Q-2026-Publication-Datafile.xlsx) supplied the workbook. No applicant details leave the application for geography.
+
+`python -m scripts.refresh_psgc` reproduces the pinned release after integrity checks and preserves the local file on failure. This maintenance action is optional. See [source validation and update procedures](docs/psgc-integration.md).
 
 **Payments:** not used. The system does not collect money.
 
@@ -291,7 +299,7 @@ Activate the virtual environment:
 pip install -r requirements.txt
 pip list                                   # confirm the installed modules (section 4)
 # For first-time setup only, copy .env.example to .env if .env does not exist
-python -m unittest discover -s tests -v    # all 164 tests must pass
+python -m unittest discover -s tests -v    # all 176 tests must pass
 python -m flask --app app run --port 5050
 ```
 
@@ -316,7 +324,7 @@ A successful [send request](https://resend.com/docs/api-reference/emails/send-em
 
 ## 12. Database setup and sample data (D)
 
-Schema version **6** lives in `db.py`. Back up SQLite, uploads and reports together while writers are stopped. Rehearse on an isolated copy. Startup calls `init_db`. The original pre-v2 upgrade runs only for older schemas. Versions 3–6 add columns without rebuilding v2 tables. Existing policy and verification dates remain null. Unspecified coverage is independent of the target province. Only explicit matching original funding descriptions and sponsors are classified automatically. See the [migration checklist](docs/post-presentation-revisions.md#database-and-migration).
+Schema version **7** lives in `db.py`. Back up SQLite, uploads and reports together while writers are stopped. Rehearse on an isolated copy. Startup calls `init_db`. The original pre-v2 upgrade runs only for older schemas. Versions 3–7 add columns without rebuilding v2 tables. Existing policy and verification dates remain null. Unspecified coverage is independent of the target province. Only explicit matching original funding descriptions and sponsors are classified automatically. Version 7 maps only reliable locations to nullable TEXT identifiers. Original names, scores and approvals are retained. See the [migration checklist](docs/post-presentation-revisions.md#database-and-migration).
 
 ```mermaid
 erDiagram
@@ -357,6 +365,7 @@ erDiagram
     int id PK
     text funding_type "public | private | null"
     text coverage
+    text coverage_code "nullable PSGC province or locality"
     text coverage_province
     text coverage_municipality
     text title
@@ -373,6 +382,9 @@ erDiagram
     int scholarship_id FK
     int user_id FK "null = CSV import"
     text student_no "unique per scholarship"
+    text locality_code "nullable PSGC city or municipality"
+    text province "empty for verified direct regional children"
+    text municipality
     real gwa
     real income
     text status "pending | eligible | ineligible"
@@ -431,7 +443,7 @@ Password for all: `Test@1234` (test data only).
 python -m unittest discover -s tests -v
 ```
 
-**164 passed, 0 failures, 0 errors, 0 skipped** on Windows and Python 3.14.7. The [revision test record](docs/revision-test-results.txt) lists each case. The original [presentation output](docs/test-results.txt) and screenshot are historical. Resend and PSGC were mocked.
+**176 passed, 0 failures, 0 errors, 0 skipped** on Windows and Python 3.14.7. The [revision test record](docs/revision-test-results.txt) lists each case. The original [presentation output](docs/test-results.txt) and screenshot are historical. Tests use the real local directory and mock outbound requests. The separate live PSGC comparison is documented in [Revision 1.1](docs/psgc-integration.md).
 
 | Test file | Covers |
 |---|---|
@@ -441,7 +453,9 @@ python -m unittest discover -s tests -v
 | `test_documents.py` | Image signature checks, size limit boundary, `DocumentError`, upload/replace/delete, privacy (other applicants get 404), staff view, missing documents keep an application Pending, locked after screening |
 | `test_status_and_slots.py` | The five tracking statuses, slot limit (409), waitlist, CSV export, applicant monitoring, email failure path, page guards and 404 pages |
 | `test_api.py`, `test_auth_applicant_api.py` | Auth, roles, applicant workflow, evaluations rules, notifications, pipeline endpoints |
-| `test_services.py` | PSGC and Resend with mocked network: success, timeout, bad payload, simulation and mocked provider responses |
+| `test_services.py` | Verified local directory, rejected refreshes, timeout, simulation and mocked mail responses |
+| `test_geography.py` | Complete release, regions, independent cities, names, mismatches, CSV and residency, populated v6 upgrade |
+| `python -m tests.geography_browser` | Separate Chrome check for cascading filters, clearing, application and management at 390 and 1344 CSS pixels |
 | `test_db_seed.py` | 20+ users per role, 20+ rows per main table, hashed passwords, repeat seeding, unique constraint |
 | `test_coverage.py`, `test_awards.py` | Combined location and funding filters, classification, CSV identity, concurrency, slot and public approval limits |
 | `test_privacy.py`, `test_verification.py` | Versioned agreement, legacy login, token expiry and rotation, throttling, verification gate, email outcomes and duplicates |
@@ -485,8 +499,8 @@ The unreviewed one-prompt version is kept in [`ai-slop/`](ai-slop/) (never deplo
 | Security | No accounts; nothing stored | Hashed passwords, role checks on every endpoint and page, `?` placeholders, private document URLs |
 | Accessibility | Labels only; no live region | Labels, `role="alert"` messages, visible focus ring, keyboard-usable tabs and dialogs, light and dark mode |
 | Responsiveness | Single centered column | Grid layouts, off-canvas sidebar, tested at 390 px |
-| Performance | Nothing cached | PSGC cached 24 h; indexes on applications, evaluations, notifications; self-hosted fonts |
-| Tests | None | 164 unittest cases; external calls mocked |
+| Performance | Nothing cached | Local PSGC directory cached by browsers for 24 h, indexes on applications, evaluations, notifications; self-hosted fonts |
+| Tests | None | 176 unittest cases; external calls mocked |
 | Documentation | None | This README, architecture page, pipeline diagram |
 
 **Proof with tests.** `tests/form_checks.py` holds nine checks (labels, student number, municipality, image uploads for GWA and residency, live region, no `alert()`, annual income wording, server rejects GWA 9, server rejects an empty name). The same class runs against both versions:
@@ -504,7 +518,7 @@ The group used **ChatGPT** and **Claude** as assistants:
 - **Claude:** the multiple-scholarship redesign (scholarship management, document uploads, per-program ranking and slot limits, status tracking), the forest green and gold UI redesign, new unit tests, the form-quality comparison tests, screenshots and this README update.
 - **AI slop sample:** the `ai-slop/` form was generated from a single short prompt and kept unreviewed on purpose.
 
-- **Codex** assisted with the four post-presentation revisions, migration checks, automated tests, browser checks and documentation. The revision branch awaits group review and institutional policy approval.
+- **Codex** assisted with the four post-presentation revisions and Revision 1.1, migration checks, automated tests, browser checks and documentation. The revision branch awaits group review and institutional policy approval.
 
 ## 17. Contributors
 
@@ -524,7 +538,7 @@ How this system meets each item of *ELEC4 Python Case Study Project: Requirement
 |---|---|---|---|
 | 1.1 | Working deployed system, 20+ users per role, 20+ records per main table | Demo data checked locally. Revised deployment unverified | Section 14; seed counts in section 12 |
 | 1.2 / 3 | Local run: venv, `pip install`, `pip list`, tests, Flask server | ✅ | Section 10 |
-| 1.3 / 4 | `python -m unittest discover -s tests -v` passes | ✅ 164 tests | Section 13 |
+| 1.3 / 4 | `python -m unittest discover -s tests -v` passes | ✅ 176 tests | Section 13 |
 | 4 | Each stage: positive, negative and boundary tests | ✅ | `tests/test_pipeline.py` (`TestStageEdgeCases`) |
 | 4 | Class methods incl. inherited/overridden | ✅ | `test_models_criteria.py`, `test_scholarships.py`, `test_pipeline.py` |
 | 4 | `assertRaises` for every custom exception | ✅ | `AcquireError`, `MissingFieldError`, `InvalidGWAError`, `InvalidIncomeError`, `InvalidScoreError`, `InvalidScholarshipError`, `DuplicateApplicationError`, `ScholarshipError`, `DocumentError`, `PSGCServiceError`, `EmailServiceError` |

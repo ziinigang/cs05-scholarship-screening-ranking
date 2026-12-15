@@ -28,6 +28,6 @@
 | Security | No accounts, nothing stored | Hashed passwords, `?` placeholders, role checks, private document URLs, no secrets in code |
 | Accessibility | Labels only | Labels on every input, `role="alert"` messages, focus moves to the bad field, visible focus, dark mode |
 | Responsiveness | Single centered column | Grid layout, off-canvas sidebar, scrolling tables, tested at 390 px |
-| Performance | Nothing cached | 24-hour cache for PSGC, indexes, self-hosted fonts |
-| Tests | Fails 8 of 9 shared form checks | 164 unittest cases with external calls mocked |
+| Performance | Nothing cached | Verified local PSGC directory with 24-hour browser caching, indexes, self-hosted fonts |
+| Tests | Fails 8 of 9 shared form checks | 176 unittest cases with external calls mocked |
 | Documentation | None | README with 17 sections, architecture page, pipeline diagram |

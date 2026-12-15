@@ -1,0 +1,181 @@
+correspondence_code,2022_level,2022_10_digit,2022_name,2026_level,2026_10_digit,2026_name,difference
+010000000,region,0100000000,Ilocos Region,region,0100000000,Region I (Ilocos Region),label differs
+020000000,region,0200000000,Cagayan Valley,region,0200000000,Region II (Cagayan Valley),label differs
+030000000,region,0300000000,Central Luzon,region,0300000000,Region III (Central Luzon),label differs
+040000000,region,0400000000,CALABARZON,region,0400000000,Region IV-A (CALABARZON),label differs
+050000000,region,0500000000,Bicol Region,region,0500000000,Region V (Bicol Region),label differs
+060000000,region,0600000000,Western Visayas,region,0600000000,Region VI (Western Visayas),label differs
+070000000,region,0700000000,Central Visayas,region,0700000000,Region VII (Central Visayas),label differs
+080000000,region,0800000000,Eastern Visayas,region,0800000000,Region VIII (Eastern Visayas),label differs
+090000000,region,0900000000,Zamboanga Peninsula,region,0900000000,Region IX (Zamboanga Peninsula),label differs
+100000000,region,1000000000,Northern Mindanao,region,1000000000,Region X (Northern Mindanao),label differs
+110000000,region,1100000000,Davao Region,region,1100000000,Region XI (Davao Region),label differs
+120000000,region,1200000000,SOCCSKSARGEN,region,1200000000,Region XII (SOCCSKSARGEN),label differs
+130000000,region,1300000000,NCR,region,1300000000,National Capital Region (NCR),label differs
+140000000,region,1400000000,CAR,region,1400000000,Cordillera Administrative Region (CAR),label differs
+160000000,region,1600000000,Caraga,region,1600000000,Region XIII (Caraga),label differs
+150000000,region,1900000000,BARMM,region,1900000000,Bangsamoro Autonomous Region In Muslim Mindanao (BARMM),label differs
+064500000,province,0604500000,Negros Occidental,province,1804500000,Negros Occidental,10-digit code changed
+074600000,province,0704600000,Negros Oriental,province,1804600000,Negros Oriental,10-digit code changed
+076100000,province,0706100000,Siquijor,province,1806100000,Siquijor,10-digit code changed
+153800000,province,1903800000,Maguindanao,,,,no current correspondence
+156600000,province,1906600000,Sulu,province,0906600000,Sulu,10-digit code changed
+021522000,municipality,0201522000,Sanchez-Mira,municipality,0201522000,Sanchez Mira,label differs
+031403000,municipality,0301403000,Baliuag,city,0301403000,City of Baliwag,level changed; label differs
+041007000,municipality,0401007000,Calaca,city,0401007000,City of Calaca,level changed; label differs
+042104000,municipality,0402104000,Carmona,city,0402104000,City of Carmona,level changed; label differs
+175323000,municipality,1705323000,Rizal,municipality,1705323000,Dr. Jose P. Rizal,label differs
+054116000,municipality,0504116000,Pio v. Corpuz,municipality,0504116000,Pio V. Corpus,label differs
+064503000,municipality,0604503000,Binalbagan,municipality,1804503000,Binalbagan,10-digit code changed
+064505000,municipality,0604505000,Calatrava,municipality,1804505000,Calatrava,10-digit code changed
+064506000,municipality,0604506000,Candoni,municipality,1804506000,Candoni,10-digit code changed
+064507000,municipality,0604507000,Cauayan,municipality,1804507000,Cauayan,10-digit code changed
+064508000,municipality,0604508000,Enrique B. Magalona,municipality,1804508000,Enrique B. Magalona,10-digit code changed
+064511000,municipality,0604511000,Hinigaran,municipality,1804511000,Hinigaran,10-digit code changed
+064512000,municipality,0604512000,Hinoba-An,municipality,1804512000,Hinoba-an,10-digit code changed
+064513000,municipality,0604513000,Ilog,municipality,1804513000,Ilog,10-digit code changed
+064514000,municipality,0604514000,Isabela,municipality,1804514000,Isabela,10-digit code changed
+064517000,municipality,0604517000,La Castellana,municipality,1804517000,La Castellana,10-digit code changed
+064518000,municipality,0604518000,Manapla,municipality,1804518000,Manapla,10-digit code changed
+064519000,municipality,0604519000,Moises Padilla,municipality,1804519000,Moises Padilla,10-digit code changed
+064520000,municipality,0604520000,Murcia,municipality,1804520000,Murcia,10-digit code changed
+064521000,municipality,0604521000,Pontevedra,municipality,1804521000,Pontevedra,10-digit code changed
+064522000,municipality,0604522000,Pulupandan,municipality,1804522000,Pulupandan,10-digit code changed
+064525000,municipality,0604525000,San Enrique,municipality,1804525000,San Enrique,10-digit code changed
+064529000,municipality,0604529000,Toboso,municipality,1804529000,Toboso,10-digit code changed
+064530000,municipality,0604530000,Valladolid,municipality,1804530000,Valladolid,10-digit code changed
+064532000,municipality,0604532000,Salvador Benedicto,municipality,1804532000,Salvador Benedicto,10-digit code changed
+074601000,municipality,0704601000,Amlan,municipality,1804601000,Amlan,10-digit code changed
+074602000,municipality,0704602000,Ayungon,municipality,1804602000,Ayungon,10-digit code changed
+074603000,municipality,0704603000,Bacong,municipality,1804603000,Bacong,10-digit code changed
+074605000,municipality,0704605000,Basay,municipality,1804605000,Basay,10-digit code changed
+074607000,municipality,0704607000,Bindoy,municipality,1804607000,Bindoy,10-digit code changed
+074609000,municipality,0704609000,Dauin,municipality,1804609000,Dauin,10-digit code changed
+074612000,municipality,0704612000,Jimalalud,municipality,1804612000,Jimalalud,10-digit code changed
+074613000,municipality,0704613000,La Libertad,municipality,1804613000,La Libertad,10-digit code changed
+074614000,municipality,0704614000,Mabinay,municipality,1804614000,Mabinay,10-digit code changed
+074615000,municipality,0704615000,Manjuyod,municipality,1804615000,Manjuyod,10-digit code changed
+074616000,municipality,0704616000,Pamplona,municipality,1804616000,Pamplona,10-digit code changed
+074617000,municipality,0704617000,San Jose,municipality,1804617000,San Jose,10-digit code changed
+074618000,municipality,0704618000,Santa Catalina,municipality,1804618000,Santa Catalina,10-digit code changed
+074619000,municipality,0704619000,Siaton,municipality,1804619000,Siaton,10-digit code changed
+074620000,municipality,0704620000,Sibulan,municipality,1804620000,Sibulan,10-digit code changed
+074622000,municipality,0704622000,Tayasan,municipality,1804622000,Tayasan,10-digit code changed
+074623000,municipality,0704623000,Valencia,municipality,1804623000,Valencia,10-digit code changed
+074624000,municipality,0704624000,Vallehermoso,municipality,1804624000,Vallehermoso,10-digit code changed
+074625000,municipality,0704625000,Zamboanguita,municipality,1804625000,Zamboanguita,10-digit code changed
+076101000,municipality,0706101000,Enrique Villanueva,municipality,1806101000,Enrique Villanueva,10-digit code changed
+076102000,municipality,0706102000,Larena,municipality,1806102000,Larena,10-digit code changed
+076103000,municipality,0706103000,Lazi,municipality,1806103000,Lazi,10-digit code changed
+076104000,municipality,0706104000,Maria,municipality,1806104000,Maria,10-digit code changed
+076105000,municipality,0706105000,San Juan,municipality,1806105000,San Juan,10-digit code changed
+076106000,municipality,0706106000,Siquijor,municipality,1806106000,Siquijor,10-digit code changed
+097226000,municipality,0907226000,Bacungan,municipality,0907226000,Leon T. Postigo,label differs
+104217000,municipality,1004217000,Don Victoriano Chiongbian,municipality,1004217000,Don Victoriano,label differs
+112324000,municipality,1102324000,San Isidro,municipality,1102324000,Sawata,label differs
+153801000,municipality,1903801000,Ampatuan,municipality,1908801000,Ampatuan,10-digit code changed
+153802000,municipality,1903802000,Buldon,municipality,1908702000,Buldon,10-digit code changed
+153803000,municipality,1903803000,Buluan,municipality,1908802000,Buluan,10-digit code changed
+153805000,municipality,1903805000,Datu Paglas,municipality,1908806000,Datu Paglas,10-digit code changed
+153806000,municipality,1903806000,Datu Piang,municipality,1908807000,Datu Piang,10-digit code changed
+153807000,municipality,1903807000,Datu Odin Sinsuat,municipality,1908705000,Datu Odin Sinsuat,10-digit code changed
+153808000,municipality,1903808000,Shariff Aguak,municipality,1908820000,Shariff Aguak,10-digit code changed
+153809000,municipality,1903809000,Matanog,municipality,1908707000,Matanog,10-digit code changed
+153810000,municipality,1903810000,Pagalungan,municipality,1908816000,Pagalungan,10-digit code changed
+153811000,municipality,1903811000,Parang,municipality,1908709000,Parang,10-digit code changed
+153812000,municipality,1903812000,Sultan Kudarat,municipality,1908710000,Sultan Kudarat,10-digit code changed
+153813000,municipality,1903813000,Sultan Sa Barongis,municipality,1908823000,Sultan Sa Barongis,10-digit code changed
+153814000,municipality,1903814000,Kabuntalan,municipality,1908706000,Kabuntalan,10-digit code changed
+153815000,municipality,1903815000,Upi,municipality,1908713000,Upi,10-digit code changed
+153816000,municipality,1903816000,Talayan,municipality,1908824000,Talayan,10-digit code changed
+153817000,municipality,1903817000,South Upi,municipality,1908822000,South Upi,10-digit code changed
+153818000,municipality,1903818000,Barira,municipality,1908701000,Barira,10-digit code changed
+153819000,municipality,1903819000,Gen. s.k. Pendatun,municipality,1908811000,Gen. S.K. Pendatun,10-digit code changed
+153820000,municipality,1903820000,Mamasapano,municipality,1908813000,Mamasapano,10-digit code changed
+153821000,municipality,1903821000,Talitay,municipality,1908712000,Talitay,10-digit code changed
+153822000,municipality,1903822000,Pagagawan,municipality,1908815000,Pagagawan,10-digit code changed
+153823000,municipality,1903823000,Paglat,municipality,1908817000,Paglat,10-digit code changed
+153824000,municipality,1903824000,Sultan Mastura,municipality,1908711000,Sultan Mastura,10-digit code changed
+153825000,municipality,1903825000,Guindulungan,municipality,1908812000,Guindulungan,10-digit code changed
+153826000,municipality,1903826000,Datu Saudi-Ampatuan,municipality,1908809000,Datu Saudi Ampatuan,10-digit code changed; label differs
+153827000,municipality,1903827000,Datu Unsay,municipality,1908810000,Datu Unsay,10-digit code changed
+153828000,municipality,1903828000,Datu Abdullah Sangki,municipality,1908803000,Datu Abdullah Sangki,10-digit code changed
+153829000,municipality,1903829000,Rajah Buayan,municipality,1908819000,Rajah Buayan,10-digit code changed
+153830000,municipality,1903830000,Datu Blah T. Sinsuat,municipality,1908704000,Datu Blah T. Sinsuat,10-digit code changed
+153831000,municipality,1903831000,Datu Anggal Midtimbang,municipality,1908804000,Datu Anggal Midtimbang,10-digit code changed
+153832000,municipality,1903832000,Mangudadatu,municipality,1908814000,Mangudadatu,10-digit code changed
+153833000,municipality,1903833000,Pandag,municipality,1908818000,Pandag,10-digit code changed
+153834000,municipality,1903834000,Northern Kabuntalan,municipality,1908708000,Northern Kabuntalan,10-digit code changed
+153835000,municipality,1903835000,Datu Hoffer Ampatuan,municipality,1908805000,Datu Hoffer Ampatuan,10-digit code changed
+153836000,municipality,1903836000,Datu Salibo,municipality,1908808000,Datu Salibo,10-digit code changed
+153837000,municipality,1903837000,Shariff Saydona Mustapha,municipality,1908821000,Shariff Saydona Mustapha,10-digit code changed
+156601000,municipality,1906601000,Indanan,municipality,0906601000,Indanan,10-digit code changed
+156602000,municipality,1906602000,Jolo,municipality,0906602000,Jolo,10-digit code changed
+156603000,municipality,1906603000,Kalingalan Caluang,municipality,0906603000,Kalingalan Caluang,10-digit code changed
+156604000,municipality,1906604000,Luuk,municipality,0906604000,Luuk,10-digit code changed
+156605000,municipality,1906605000,Maimbung,municipality,0906605000,Maimbung,10-digit code changed
+156606000,municipality,1906606000,Hadji Panglima Tahil,municipality,0906606000,Hadji Panglima Tahil,10-digit code changed
+156607000,municipality,1906607000,Old Panamao,municipality,0906607000,Old Panamao,10-digit code changed
+156608000,municipality,1906608000,Pangutaran,municipality,0906608000,Pangutaran,10-digit code changed
+156609000,municipality,1906609000,Parang,municipality,0906609000,Parang,10-digit code changed
+156610000,municipality,1906610000,Pata,municipality,0906610000,Pata,10-digit code changed
+156611000,municipality,1906611000,Patikul,municipality,0906611000,Patikul,10-digit code changed
+156612000,municipality,1906612000,Siasi,municipality,0906612000,Siasi,10-digit code changed
+156613000,municipality,1906613000,Talipao,municipality,0906613000,Talipao,10-digit code changed
+156614000,municipality,1906614000,Tapul,municipality,0906614000,Tapul,10-digit code changed
+156615000,municipality,1906615000,Tongkil,municipality,0906615000,Tongkil,10-digit code changed
+156616000,municipality,1906616000,Panglima Estino,municipality,0906616000,Panglima Estino,10-digit code changed
+156617000,municipality,1906617000,Lugus,municipality,0906617000,Lugus,10-digit code changed
+156618000,municipality,1906618000,Pandami,municipality,0906618000,Pandami,10-digit code changed
+156619000,municipality,1906619000,Omar,municipality,0906619000,Omar,10-digit code changed
+015518000,city,0105518000,City of Dagupan,city,0105518000,City of Dagupan,now displayed without province
+023135000,city,0203135000,City of Santiago,city,0203135000,City of Santiago,now displayed without province
+035401000,city,0330100000,City of Angeles,city,0330100000,City of Angeles,now displayed without province
+037107000,city,0331400000,City of Olongapo,city,0331400000,City of Olongapo,now displayed without province
+045624000,city,0431200000,City of Lucena,city,0431200000,City of Lucena,now displayed without province
+175316000,city,1731500000,City of Puerto Princesa,city,1731500000,City of Puerto Princesa,now displayed without province
+051724000,city,0501724000,City of Naga,city,0501724000,City of Naga,now displayed without province
+063022000,city,0631000000,City of Iloilo,city,0631000000,City of Iloilo,now displayed without province
+064501000,city,0630200000,City of Bacolod,city,1830200000,City of Bacolod,10-digit code changed; now displayed without province
+064502000,city,0604502000,City of Bago,city,1804502000,City of Bago,10-digit code changed
+064504000,city,0604504000,City of Cadiz,city,1804504000,City of Cadiz,10-digit code changed
+064509000,city,0604509000,City of Escalante,city,1804509000,City of Escalante,10-digit code changed
+064510000,city,0604510000,City of Himamaylan,city,1804510000,City of Himamaylan,10-digit code changed
+064515000,city,0604515000,City of Kabankalan,city,1804515000,City of Kabankalan,10-digit code changed
+064516000,city,0604516000,City of La Carlota,city,1804516000,City of La Carlota,10-digit code changed
+064523000,city,0604523000,City of Sagay,city,1804523000,City of Sagay,10-digit code changed
+064524000,city,0604524000,City of San Carlos,city,1804524000,City of San Carlos,10-digit code changed
+064526000,city,0604526000,City of Silay,city,1804526000,City of Silay,10-digit code changed
+064527000,city,0604527000,City of Sipalay,city,1804527000,City of Sipalay,10-digit code changed
+064528000,city,0604528000,City of Talisay,city,1804528000,City of Talisay,10-digit code changed
+064531000,city,0604531000,City of Victorias,city,1804531000,City of Victorias,10-digit code changed
+072217000,city,0730600000,City of Cebu,city,0730600000,City of Cebu,now displayed without province
+072226000,city,0731100000,City of Lapu-Lapu,city,0731100000,City of Lapu-Lapu,now displayed without province
+072230000,city,0731300000,City of Mandaue,city,0731300000,City of Mandaue,now displayed without province
+074604000,city,0704604000,City of Bais,city,1804604000,City of Bais,10-digit code changed
+074606000,city,0704606000,City of Bayawan,city,1804606000,City of Bayawan,10-digit code changed
+074608000,city,0704608000,City of Canlaon,city,1804608000,City of Canlaon,10-digit code changed
+074610000,city,0704610000,City of Dumaguete,city,1804610000,City of Dumaguete,10-digit code changed
+074611000,city,0704611000,City of Guihulngan,city,1804611000,City of Guihulngan,10-digit code changed
+074621000,city,0704621000,City of Tanjay,city,1804621000,City of Tanjay,10-digit code changed
+083738000,city,0803738000,Ormoc City,city,0803738000,Ormoc City,now displayed without province
+083747000,city,0831600000,City of Tacloban,city,0831600000,City of Tacloban,now displayed without province
+097332000,city,0931700000,City of Zamboanga,city,0931700000,City of Zamboanga,now displayed without province
+103504000,city,1030900000,City of Iligan,city,1030900000,City of Iligan,now displayed without province
+104305000,city,1030500000,City of Cagayan De Oro,city,1030500000,City of Cagayan De Oro,now displayed without province
+112402000,city,1130700000,City of Davao,city,1130700000,City of Davao,now displayed without province
+126303000,city,1230800000,City of General Santos,city,1230800000,City of General Santos,now displayed without province
+141102000,city,1430300000,City of Baguio,city,1430300000,City of Baguio,now displayed without province
+160202000,city,1630400000,City of Butuan,city,1630400000,City of Butuan,now displayed without province
+129804000,city,1903804000,City of Cotabato,city,1908703000,City of Cotabato,10-digit code changed
+,,,,region,1800000000,Negros Island Region (NIR),no 2022 correspondence
+,,,,province,1908700000,Maguindanao del Norte,no 2022 correspondence
+,,,,province,1908800000,Maguindanao del Sur,no 2022 correspondence
+,,,,municipality,1999901000,Kapalawan,no 2022 correspondence
+,,,,municipality,1999902000,Old Kaabakan,no 2022 correspondence
+,,,,municipality,1999903000,Kadayangan,no 2022 correspondence
+,,,,municipality,1999904000,Nabalawag,no 2022 correspondence
+,,,,municipality,1999905000,Pahamuddin,no 2022 correspondence
+,,,,municipality,1999906000,Malidegao,no 2022 correspondence
+,,,,municipality,1999907000,Ligawasan,no 2022 correspondence
+,,,,municipality,1999908000,Tugunan,no 2022 correspondence

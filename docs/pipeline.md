@@ -27,6 +27,8 @@ Default rule values (weights, GWA limit, income ceiling, required documents) are
 
 ## How the revisions interact with the pipeline
 
+Revision 1.1 passes an optional `locality_code` through Acquire, Validate and Store. A valid independent locality can have an empty province. Its code identifies the region without manufacturing a province for scoring. Legacy CSVs retain the original name fields. Only reliable name pairs receive a code. A supplied code and contradictory names cause a validation rejection. See the [PSGC reference](psgc-integration.md).
+
 Verified applicants can submit online. Imported paper applications still use the CSV path. Coverage narrows the browsing list only. Eligibility uses GWA, income and, for online submissions, document completeness. Each program's separate target province determines the 15 residency points. The weights remain 50% GWA, 35% income and 15% residency. An optional essay score is validated when supplied and has no weight.
 
 For example, GWA 1.50 earns 43.75 points. Annual income of PHP 120,000 against a PHP 250,000 ceiling earns 18.20. Matching the target adds 15, for a total of **76.95**. The integration test in [test_revisions.py](../tests/test_revisions.py) checks this result with a different coverage province and no essay.
