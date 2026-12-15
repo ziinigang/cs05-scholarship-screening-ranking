@@ -4,7 +4,7 @@ import sqlite3
 
 from flask import current_app
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 # Additive upgrades after v2. Keep old programs visible without guessing their coverage.
 ADDITIONS = {
@@ -23,12 +23,14 @@ ADDITIONS = {
         "email_status": "TEXT NOT NULL DEFAULT 'unknown'",
         "email_provider_id": "TEXT",
     },
+    "applications": {"locality_code": "TEXT"},
     "scholarships": {
         "funding_type": "TEXT CHECK (funding_type IN ('public','private'))",
         "coverage": "TEXT NOT NULL DEFAULT 'unspecified' CHECK (coverage IN "
                     "('unspecified','nationwide','province','municipality'))",
         "coverage_province": "TEXT NOT NULL DEFAULT ''",
         "coverage_municipality": "TEXT NOT NULL DEFAULT ''",
+        "coverage_code": "TEXT",
     },
 }
 
@@ -147,7 +149,9 @@ def schema_sql():
     def definition(name, sql):
         columns = ADDITIONS.get(name, {})
         extra = "".join(f",\n    {key} {kind}" for key, kind in columns.items())
-        return sql.format(name=name).removesuffix(")") + extra + ")"
+        # New columns must precede table-level constraints such as application uniqueness.
+        fields, constraint, rest = sql.format(name=name).removesuffix(")").partition(",\n    UNIQUE ")
+        return fields + extra + constraint + rest + ")"
 
     tables = ";\n".join(definition(name, sql) for name, sql in TABLES.items())
     return tables + ";\n" + EXTRAS
@@ -199,6 +203,26 @@ def _upgrade(conn, existing):
         raise
 
 
+def _map_locations(conn):
+    """Leave names, scoring inputs and uncertain rows untouched."""
+    from services.psgc import get_directory
+    directory = get_directory()
+    for row in conn.execute("SELECT id, coverage, coverage_province, coverage_municipality"
+                            " FROM scholarships WHERE coverage_code IS NULL"
+                            " AND coverage IN ('province','municipality')"):
+        town = row["coverage_municipality"]
+        if (row["coverage"] == "municipality") != bool(town.strip()):
+            continue
+        code = directory.legacy_code(row["coverage_province"], town)
+        if code:
+            conn.execute("UPDATE scholarships SET coverage_code=? WHERE id=?", (code, row["id"]))
+    for row in conn.execute("SELECT id, province, municipality FROM applications"
+                            " WHERE locality_code IS NULL AND trim(municipality) != ''"):
+        code = directory.legacy_code(row["province"], row["municipality"])
+        if code:
+            conn.execute("UPDATE applications SET locality_code=? WHERE id=?", (code, row["id"]))
+
+
 def init_db(conn):
     version = conn.execute("PRAGMA user_version").fetchone()[0]
     if version > SCHEMA_VERSION:
@@ -226,6 +250,8 @@ def init_db(conn):
                             "UPDATE scholarships SET funding_type=? WHERE funding_type IS NULL"
                             " AND sponsor=? AND description LIKE ?",
                             (funding, sponsor, f"% Funded by the {sponsor}."))
+            if version < 7:
+                _map_locations(conn)
             conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 

@@ -46,7 +46,7 @@ class ServiceError(Exception):
 
 
 class PSGCServiceError(ServiceError):
-    """The PSGC province API is slow, down or returned something unexpected."""
+    """The PSGC directory or its verified source is unavailable."""
 
 
 class EmailServiceError(ServiceError):

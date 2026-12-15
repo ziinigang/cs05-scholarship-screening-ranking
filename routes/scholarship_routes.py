@@ -3,7 +3,8 @@ from flask import Blueprint, jsonify, request
 
 from auth import roles
 from db import open_db
-from models.scholarship import AVAILABLE, CLOSED, FULL, place, validate_payload
+from models.scholarship import AVAILABLE, CLOSED, FULL, validate_payload
+from services.psgc import LocationError, get_directory
 from pipeline.exceptions import ScholarshipError
 from routes.common import (SCHOLARSHIP_SELECT, audit, load_scholarship, public_award_conflict,
                            scholarship_dict)
@@ -13,7 +14,7 @@ bp = Blueprint("scholarships", __name__)
 
 COLUMNS = ("title", "sponsor", "description", "slots", "max_gwa", "income_ceiling",
            "target_province", "deadline", "status", "coverage", "coverage_province",
-           "coverage_municipality", "funding_type")
+           "coverage_municipality", "funding_type", "coverage_code")
 
 
 @bp.get("/api/scholarships")
@@ -29,13 +30,13 @@ def list_scholarships():
         return error("Unknown availability filter", 400)
     if coverage not in ("", "nationwide"):
         return error("Invalid coverage filter", 400)
+    directory = get_directory()
     try:
-        province = place(request.args.get("province", "")).casefold()
-        town = place(request.args.get("municipality", "")).casefold()
-    except ScholarshipError as exc:
+        location = directory.selection(request.args)
+    except LocationError as exc:
         return error(str(exc), 400)
-    if (town and not province) or (coverage and province):
-        return error("Choose a province for local searches or select nationwide only", 400)
+    if coverage and location:
+        return error("Choose a location or nationwide only.", 400)
     conn = open_db()
     rows = conn.execute(SCHOLARSHIP_SELECT + " ORDER BY s.id").fetchall()
     conn.close()
@@ -45,17 +46,25 @@ def list_scholarships():
         items = [s for s in items if s["funding_type"] == funding]
     if coverage:
         items = [s for s in items if s["coverage"] == "nationwide"]
-    if province:
-        items = [s for s in items if s["coverage"] == "nationwide" or (
-            s["coverage_province"].casefold() == province and
-            (not town or s["coverage"] == "province" or
-             s["coverage_municipality"].casefold() == town))]
+    if location:
+        items = [s for s in items if s["coverage"] == "nationwide"
+                 or _covers(directory.codes.get(s["coverage_code"]), location)]
     if wanted:
         items = [s for s in items if s["status"].lower() == wanted]
     if text:
         items = [s for s in items
                  if text in s["title"].lower() or text in s["sponsor"].lower()]
     return jsonify({"scholarships": items})
+
+
+def _covers(program, requested):
+    if not program:
+        return False
+    if requested["kind"] == "region":
+        return program["region_code"] == requested["code"]
+    if requested["kind"] == "province":
+        return requested["code"] in (program["code"], program.get("province_code"))
+    return program["code"] in (requested["code"], requested["province_code"])
 
 
 @bp.get("/api/scholarships/<int:scholarship_id>")
@@ -90,17 +99,17 @@ def create_scholarship():
 @bp.put("/api/scholarships/<int:scholarship_id>")
 @roles("coordinator")
 def update_scholarship(scholarship_id):
-    try:
-        values = validate_payload(request.get_json(silent=True))
-    except ScholarshipError as exc:
-        return error(str(exc), 400)
-
     conn = open_db()
     conn.execute("BEGIN IMMEDIATE")
     program, row = load_scholarship(conn, scholarship_id)
     if program is None:
         conn.close()
         return error("Scholarship not found", 404)
+    try:
+        values = validate_payload(request.get_json(silent=True), existing=program)
+    except ScholarshipError as exc:
+        conn.close()
+        return error(str(exc), 400)
     if values["slots"] < row["approved"]:
         conn.close()
         return error(f"Slots cannot be lower than the {row['approved']} applicants "

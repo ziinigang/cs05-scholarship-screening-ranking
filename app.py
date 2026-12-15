@@ -10,6 +10,7 @@ load_dotenv()
 from flask import Flask, jsonify, render_template, request  # noqa: E402
 
 import config  # noqa: E402
+from pipeline.exceptions import PSGCServiceError  # noqa: E402
 from db import get_connection, init_db  # noqa: E402
 
 
@@ -64,6 +65,10 @@ def create_app(db_path=None, auto_seed=True):
     @app.get("/api/health")
     def health():
         return jsonify({"status": "ok"})
+
+    @app.errorhandler(PSGCServiceError)
+    def geography_unavailable(exc):
+        return jsonify({"error": str(exc)}), 503
 
     @app.errorhandler(404)
     def not_found(_):

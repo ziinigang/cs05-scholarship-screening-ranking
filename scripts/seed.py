@@ -15,14 +15,15 @@ from werkzeug.security import generate_password_hash
 import config
 from db import TABLES, get_connection, init_db
 from pipeline.run import run_pipeline
+from services.psgc import get_directory
 
 FIRST = ["Maria", "Juan", "Angelica", "Mark", "Jasmine", "Carlo", "Bianca", "Rafael", "Nicole",
          "Paolo", "Kristine", "Joshua", "Trisha", "Miguel", "Camille", "Gabriel", "Hannah",
          "Dennis", "Alyssa", "Ramon"]
 LAST = ["Santos", "Reyes", "Cruz", "Bautista", "Ocampo", "Garcia", "Mendoza", "Torres",
         "Flores", "Villanueva", "Ramos", "Aquino", "Castillo", "Navarro", "Domingo"]
-PLACES = [("Pangasinan", "Lingayen"), ("Pangasinan", "Dagupan City"), ("Pangasinan", "Binmaley"),
-          ("Pangasinan", "Calasiao"), ("Pangasinan", "Urdaneta City"), ("La Union", "San Fernando"),
+PLACES = [("Pangasinan", "Lingayen"), ("Pangasinan", "Mangaldan"), ("Pangasinan", "Binmaley"),
+          ("Pangasinan", "Calasiao"), ("Pangasinan", "Urdaneta City"), ("La Union", "San Fernando City"),
           ("Tarlac", "Tarlac City"), ("Nueva Ecija", "Cabanatuan City")]
 SPONSORS = ["Provincial Government", "Alumni Association", "Rural Bank Foundation",
             "Cooperative Federation", "Private Donor Fund"]
@@ -160,10 +161,11 @@ def _add_scholarships(conn, rng, coordinator_id):
             conn.execute(
                 "INSERT INTO scholarships (title, sponsor, description, slots, max_gwa,"
                 " income_ceiling, target_province, deadline, status, coverage, coverage_province,"
-                " coverage_municipality, funding_type) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                " coverage_municipality, funding_type, coverage_code) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (title, sponsor, f"{blurb} Funded by the {sponsor}.", slots, max_gwa, ceiling,
                  "Pangasinan", deadline.isoformat(), status, coverage, province, town,
-                 "public" if sponsor == "Provincial Government" else "private"))
+                 "public" if sponsor == "Provincial Government" else "private",
+                 get_directory().legacy_code(province, town)))
             conn.execute("INSERT INTO audit_log (user_id, action, detail) VALUES (?,?,?)",
                          (coordinator_id, "scholarship_created", f"scholarship {number}: {title}"))
 

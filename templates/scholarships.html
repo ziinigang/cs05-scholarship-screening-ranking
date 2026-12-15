@@ -34,12 +34,11 @@
     <div><label for="funding">Funding type</label>
       <select id="funding"><option value="">All funding types</option>
         <option value="public">Public</option><option value="private">Private</option></select></div>
-    <div><label for="province">Province or coverage</label>
-      <select id="province"><option value="">All locations</option><option value="*">Nationwide only</option></select></div>
-    <div><label for="municipality">City or municipality</label>
-      <select id="municipality" disabled><option value="">All cities and municipalities</option></select></div>
+    {% from "_geography.html" import geography %}
+    {{ geography(browse=true) }}
     <button id="reset" class="btn-outline" type="button">Clear filters</button>
   </div>
+  <p class="hint" id="geo-note" role="status"></p>
   <p class="hint">A local search includes nationwide programs. Location filters do not change eligibility or residency points.</p>
   <p id="count" class="hint" aria-live="polite" style="margin-bottom:1rem">Loading scholarships…</p>
   <div id="msg" role="alert"></div>
@@ -52,13 +51,14 @@
 {% endblock %}
 
 {% block script %}
+<script src="/static/js/geography.js"></script>
 <script>
 {% set u = session.get('user') %}
 const canApply = {{ 'false' if u and u.role != 'applicant' else 'true' }};
 let all = [];
-const province = document.getElementById('province');
+const locations = locationPicker('', render);
+locations.restore('browse');
 const funding = document.getElementById('funding');
-const town = document.getElementById('municipality');
 const search = document.getElementById('q');
 const chips = [...document.querySelectorAll('[data-status]')];
 const initial = new URLSearchParams(location.search).get('status');
@@ -66,25 +66,12 @@ let selectedStatus = chips.some(c => c.dataset.status === initial) ? initial : '
 let revision = 0;
 let ready = false;
 
-function options(values) {
-  return [...new Set(values.filter(Boolean))].sort().map(v => new Option(v, v));
-}
-
-function updateTowns() {
-  const names = all.filter(p => p.coverage_province === province.value).map(p => p.coverage_municipality);
-  town.replaceChildren(new Option('All cities and municipalities', ''), ...options(names));
-  town.disabled = town.options.length === 1;
-}
-
 async function render() {
   const id = ++revision;
   chips.forEach(c => c.setAttribute('aria-pressed', c.dataset.status === selectedStatus));
   if (!ready) return;
-  const params = new URLSearchParams();
+  const params = new URLSearchParams(locations.values());
   if (funding.value) params.set('funding_type', funding.value);
-  if (province.value === '*') params.set('coverage', 'nationwide');
-  else if (province.value) params.set('province', province.value);
-  if (town.value) params.set('municipality', town.value);
   if (selectedStatus) params.set('status', selectedStatus);
   if (search.value.trim()) params.set('q', search.value.trim());
   const list = document.getElementById('list');
@@ -112,20 +99,17 @@ chips.forEach(chip => chip.addEventListener('click', () => {
   selectedStatus = chip.dataset.status;
   render();
 }));
-province.addEventListener('change', () => { updateTowns(); render(); });
-town.addEventListener('change', render);
 funding.addEventListener('change', render);
 search.addEventListener('input', render);
 document.getElementById('reset').addEventListener('click', () => {
-  search.value = province.value = funding.value = selectedStatus = '';
+  search.value = funding.value = selectedStatus = '';
   history.replaceState(null, '', location.pathname);
-  updateTowns();
+  locations.clear();
   render();
 });
 
 api('/api/scholarships').then(d => {
   all = d.scholarships;
-  province.append(...options(all.map(p => p.coverage_province)));
   ready = true;
   render();
 }).catch(loadError);

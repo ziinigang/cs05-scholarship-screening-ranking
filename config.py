@@ -2,7 +2,7 @@
 import os
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-POLICY_VERSION = "draft-2026-12-14"
+POLICY_VERSION = "draft-2026-12-16"
 DB_PATH = os.environ.get("DATABASE_PATH", os.path.join(BASE_DIR, "data", "app.db"))
 RAW_CSV = os.path.join(BASE_DIR, "data", "raw", "applications_sample.csv")
 

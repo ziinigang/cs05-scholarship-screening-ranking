@@ -26,7 +26,7 @@ class TestCoverage(unittest.TestCase):
     def test_town_and_wider_programs(self):
         found = self.browse(province="Pangasinan", municipality="lingayen")
         self.assertEqual(len(found), 15)
-        self.assertEqual(len(self.browse(province="Pangasinan", municipality="Other city")), 10)
+        self.assertEqual(len(self.browse(province="Pangasinan", municipality="Agno")), 10)
 
     def test_combined_empty_and_reset(self):
         self.assertEqual(self.browse(province="La Union", q="Merit"), [])

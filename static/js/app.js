@@ -131,8 +131,11 @@ function fundingBadge(p) {
 
 function coverageLabel(p) {
   if (p.coverage === 'nationwide') return 'Nationwide';
-  if (p.coverage === 'province') return p.coverage_province + ' province';
-  if (p.coverage === 'municipality') return p.coverage_municipality + ', ' + p.coverage_province;
+  if (['province', 'municipality'].includes(p.coverage)) {
+    const name = p.coverage === 'province' ? p.coverage_province + ' province' :
+      [p.coverage_municipality, p.coverage_province || p.coverage_region].filter(Boolean).join(', ');
+    return name + (p.coverage_code ? '' : ' (location to confirm)');
+  }
   return 'Coverage to be confirmed';
 }
 

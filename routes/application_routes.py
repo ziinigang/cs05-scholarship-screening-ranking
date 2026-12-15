@@ -20,32 +20,35 @@ from services.psgc import get_provinces
 bp = Blueprint("applications", __name__)
 
 
-def _clean_fields(body):
+def _clean_fields(body, existing=None):
     """Validate an applicant's form. Returns (fields tuple, scholarship_id, None) or an error."""
     if not isinstance(body, dict):
         return None, None, error("Request body must be JSON", 400)
 
     try:
+        if (existing and not existing["locality_code"] and body.get("keep_location") is True
+                and not any(body.get(k) for k in ("region_code", "province_code", "locality_code",
+                                                  "province", "municipality"))):
+            body = dict(body, province=existing["province"], municipality=existing["municipality"])
+        else:
+            directory = psgc.get_directory()
+            town = directory.selection(body)
+            if not town or town["kind"] not in ("city", "municipality"):
+                raise psgc.LocationError("Choose your city or municipality.")
+            province, name = directory.labels(town)
+            body = dict(body, province=province, municipality=name, locality_code=town["code"])
         row = check_row(body)
-    except PipelineError as exc:
+    except (PipelineError, psgc.LocationError) as exc:
         return None, None, error(str(exc), 400)
-
-    province = row["province"].strip().title()
-
-    try:
-        known = {p.lower() for p in get_provinces()}
-        if province.lower() not in known:
-            return None, None, error(f"Unknown province: {province}", 400)
-    except PSGCServiceError:
-        pass        # the PSGC API is down: accept the typed province instead of blocking
 
     fields = (
         row["student_no"].strip(),
         " ".join(row["name"].split()).title(),
         row["gwa"],
         row["income"],
-        province,
-        row["municipality"].strip().title(),
+        row["province"],
+        row["municipality"],
+        row.get("locality_code") or None,
         row["essay_score"],
     )
     return fields, row["scholarship_id"], None
@@ -181,8 +184,8 @@ def create_application():
     try:
         cur = conn.execute(
             "INSERT INTO applications (student_no, name, gwa, income, province, municipality,"
-            " essay_score, status, user_id, scholarship_id)"
-            " VALUES (?,?,?,?,?,?,?, 'pending', ?, ?)",
+            " locality_code, essay_score, status, user_id, scholarship_id)"
+            " VALUES (?,?,?,?,?,?,?,?, 'pending', ?, ?)",
             fields + (user_id, scholarship_id))
         conn.commit()
     except sqlite3.IntegrityError:
@@ -210,7 +213,7 @@ def update_application(app_id):
         conn.close()
         return error("Only pending applications can be edited", 409)
 
-    fields, _, problem = _clean_fields(request.get_json(silent=True))
+    fields, _, problem = _clean_fields(request.get_json(silent=True), existing=row)
 
     if problem:
         conn.close()
@@ -219,7 +222,7 @@ def update_application(app_id):
     try:
         conn.execute(
             "UPDATE applications SET student_no=?, name=?, gwa=?, income=?, province=?,"
-            " municipality=?, essay_score=? WHERE id = ?",
+            " municipality=?, locality_code=?, essay_score=? WHERE id = ?",
             fields + (app_id,))
         conn.commit()
     except sqlite3.IntegrityError:

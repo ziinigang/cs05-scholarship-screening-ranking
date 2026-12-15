@@ -525,6 +525,10 @@ dialog::backdrop { background: rgba(5, 20, 10, .55); backdrop-filter: blur(2px);
 .browse-options > div { min-width: 0; }
 .browse-options label { margin-top: 0; }
 .browse-options button { min-height: 46px; justify-self: start; }
+.geo-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr)); gap: .7rem; }
+.geo-field, .geo-field select { min-width: 0; max-width: 100%; }
+.geo-field select { text-overflow: ellipsis; }
+.geo-fields + .hint:empty { display: none; }
 .chip-group { display: flex; gap: .35rem; flex-wrap: wrap; }
 .chip { --btn-bg: var(--surface); --btn-ink: var(--ink-2); --btn-line: var(--line-strong); min-height: 38px; font-size: .86rem; }
 .chip[aria-pressed="true"] { --btn-bg: var(--g-800); --btn-ink: #fff; --btn-line: var(--g-800); }

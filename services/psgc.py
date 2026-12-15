@@ -98,8 +98,9 @@ class Directory:
             return parent
         code = parent["code"] if parent else None
         matches = [p for p in self.names.get(folded(town), [])
-                   if p["kind"] in ("city", "municipality") and p["province_code"] == code]
-        if len(matches) != 1:
+                   if p["kind"] in ("city", "municipality") and
+                   (not parent or p["province_code"] == code)]
+        if len(matches) != 1 or matches[0]["province_code"] != code:
             raise LocationError("Choose a city or municipality from the correct region and province.")
         return matches[0]
 
@@ -117,6 +118,38 @@ class Directory:
         if place["kind"] == "province":
             return place["name"], ""
         return parent["name"] if parent else "", place["name"]
+
+    def check_names(self, place, province, town):
+        """A supplied code disambiguates equal names, including the two Naga cities."""
+        expected, city = self.labels(place)
+        if (not isinstance(province, str) or not isinstance(town, str)
+                or folded(province) != folded(expected)
+                or folded(town) not in aliases(city, place["kind"])):
+            raise LocationError("The location names and PSGC codes do not match.")
+
+    def selection(self, data, *, coverage=False):
+        """Accept code paths or a unique legacy name pair, never contradictory inputs."""
+        region = data.get("region_code", "")
+        province = data.get("province_code", "")
+        town = data.get("locality_code", "")
+        selected = self.select(region, province, town)
+        if coverage and data.get("coverage_code") is not None:
+            target = self.lookup(data["coverage_code"], "province", "city", "municipality")
+            if selected and selected["code"] not in (
+                    target["code"], target["region_code"], target.get("province_code")):
+                raise LocationError("The coverage code conflicts with the selected location.")
+            selected = target
+        prefix = "coverage_" if coverage else ""
+        name = data.get(prefix + "province", "")
+        city = data.get(prefix + "municipality", "")
+        if name or city:
+            if selected:
+                self.check_names(selected, name, city)
+            else:
+                selected = self.by_name(name, city)
+                if not selected:
+                    raise LocationError("Choose a valid location.")
+        return selected
 
 
 def verified(data):

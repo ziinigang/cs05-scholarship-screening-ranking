@@ -3,6 +3,7 @@ from datetime import date
 
 import config
 from pipeline.exceptions import ScholarshipError
+from services.psgc import LocationError, get_directory
 
 AVAILABLE, FULL, CLOSED = "Available", "Full Slots", "Closed"
 
@@ -12,7 +13,7 @@ class Scholarship:
                  max_gwa=config.MAX_ELIGIBLE_GWA, income_ceiling=config.INCOME_CEILING,
                  target_province="Pangasinan", deadline=None, status="open", description="",
                  coverage="unspecified", coverage_province="", coverage_municipality="",
-                 funding_type=None):
+                 funding_type=None, coverage_code=None):
         self.id = scholarship_id
         self.title = title
         self.sponsor = sponsor
@@ -20,6 +21,7 @@ class Scholarship:
         self.description = description
         self.target_province = target_province
         self.coverage = coverage
+        self.coverage_code = coverage_code
         self.coverage_province = coverage_province
         self.coverage_municipality = coverage_municipality
         self.deadline = deadline          # "YYYY-MM-DD" or None
@@ -33,7 +35,8 @@ class Scholarship:
         return cls(row["id"], row["title"], row["sponsor"], row["slots"], row["max_gwa"],
                    row["income_ceiling"], row["target_province"], row["deadline"],
                    row["status"], row["description"], row["coverage"],
-                   row["coverage_province"], row["coverage_municipality"], row["funding_type"])
+                   row["coverage_province"], row["coverage_municipality"], row["funding_type"],
+                   row["coverage_code"])
 
     @property
     def slots(self):
@@ -77,6 +80,9 @@ class Scholarship:
         return AVAILABLE
 
     def to_dict(self, approved_count=0, applicant_count=0, today=None):
+        directory = get_directory()
+        location = directory.codes.get(self.coverage_code)
+        region = directory.codes[location["region_code"]] if location else None
         return {
             "id": self.id, "title": self.title, "sponsor": self.sponsor,
             "funding_type": self.funding_type,
@@ -85,6 +91,8 @@ class Scholarship:
             "target_province": self.target_province, "deadline": self.deadline,
             "coverage": self.coverage, "coverage_province": self.coverage_province,
             "coverage_municipality": self.coverage_municipality,
+            "coverage_code": self.coverage_code,
+            "coverage_region": region["name"] if region else "",
             "state": self.status,
             "status": self.display_status(approved_count, today),
             "approved": approved_count,
@@ -114,18 +122,7 @@ def _number(body, key, kind, low, high, default=None):
     return value
 
 
-def place(value):
-    """Normalize a place name without requiring the province service to be online."""
-    if not isinstance(value, str):
-        raise ScholarshipError("Location must be text")
-    value = " ".join(value.split())
-    if len(value) > 80 or (value and (not any(c.isalpha() for c in value)
-                                     or any(not (c.isalnum() or c in " .,'-()’") for c in value))):
-        raise ScholarshipError("Enter a valid location of up to 80 characters")
-    return value
-
-
-def validate_payload(body):
+def validate_payload(body, existing=None):
     """Check the coordinator's scholarship form. Returns clean values or raises ScholarshipError."""
     if not isinstance(body, dict):
         raise ScholarshipError("Request body must be JSON")
@@ -151,17 +148,30 @@ def validate_payload(body):
     coverage = body.get("coverage", "unspecified")
     if coverage not in ("unspecified", "nationwide", "province", "municipality"):
         raise ScholarshipError("Invalid geographic coverage")
-    province = place(body.get("coverage_province", ""))
-    town = place(body.get("coverage_municipality", ""))
-    if coverage in ("province", "municipality") and not province:
-        raise ScholarshipError("Select a coverage province")
-    if coverage == "municipality" and not town:
-        raise ScholarshipError("Enter a city or municipality")
+    province, town, code = "", "", None
+    if coverage in ("province", "municipality"):
+        if (existing and existing.coverage == coverage and not existing.coverage_code
+                and body.get("keep_coverage") is True
+                and not any(body.get(k) for k in ("region_code", "province_code", "locality_code",
+                                                  "coverage_code", "coverage_province", "coverage_municipality"))):
+            province, town = existing.coverage_province, existing.coverage_municipality
+        else:
+            directory = get_directory()
+            try:
+                target = directory.selection(body, coverage=True)
+            except LocationError as exc:
+                raise ScholarshipError(str(exc)) from exc
+            expected = ("province",) if coverage == "province" else ("city", "municipality")
+            if not target or target["kind"] not in expected:
+                raise ScholarshipError("Choose a valid location for this coverage type.")
+            province, town = directory.labels(target)
+            code = target["code"]
 
     return {
         "title": title,
         "funding_type": funding_type,
         "coverage": coverage,
+        "coverage_code": code,
         "coverage_province": province if coverage in ("province", "municipality") else "",
         "coverage_municipality": town if coverage == "municipality" else "",
         "sponsor": _text(body, "sponsor", limit=120),

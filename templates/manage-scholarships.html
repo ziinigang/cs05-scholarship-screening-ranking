@@ -67,12 +67,9 @@
         <option value="municipality">City or municipality</option>
       </select>
       <p id="coverage-hint" class="hint">For browsing only. The residency target above determines scoring.</p>
-      <div class="field-row">
-        <div hidden><label class="req" for="coverage_province">Coverage province</label>
-          <input id="coverage_province" list="provinces" maxlength="80"><datalist id="provinces"></datalist></div>
-        <div hidden><label class="req" for="coverage_municipality">City or municipality</label>
-          <input id="coverage_municipality" maxlength="80"></div>
-      </div>
+      {% from "_geography.html" import geography %}
+      <div class="geo-fields">{{ geography('coverage_') }}</div>
+      <p class="hint" id="coverage_geo-note" role="status"></p>
       <label for="state">Accepting applications?</label>
       <select id="state"><option value="open">Open</option><option value="closed">Closed</option></select>
       <div id="form-msg" role="alert"></div>
@@ -86,28 +83,16 @@
 {% endblock %}
 
 {% block script %}
+<script src="/static/js/geography.js"></script>
 <script>
 const dialog = document.getElementById('editor');
 const f = document.getElementById('f');
 const formMsg = document.getElementById('form-msg');
 const FIELDS = ['title', 'sponsor', 'slots', 'description', 'max_gwa', 'income_ceiling', 'target_province', 'deadline', 'state'];
-FIELDS.push('funding_type', 'coverage', 'coverage_province', 'coverage_municipality');
+FIELDS.push('funding_type', 'coverage');
 const scope = document.getElementById('coverage');
-const province = document.getElementById('coverage_province');
-const town = document.getElementById('coverage_municipality');
-function updateCoverage() {
-  province.required = ['province', 'municipality'].includes(scope.value);
-  town.required = scope.value === 'municipality';
-  province.parentElement.hidden = !province.required;
-  town.parentElement.hidden = !town.required;
-}
-scope.addEventListener('change', updateCoverage);
-province.addEventListener('focus', async () => {
-  try {
-    const d = await api('/api/psgc/provinces');
-    document.getElementById('provinces').replaceChildren(...d.provinces.map(p => new Option(p, p)));
-  } catch (err) { show(formMsg, 'Province suggestions unavailable. Type the province name.', 'info'); }
-}, { once: true });
+const locations = locationPicker('coverage_');
+scope.addEventListener('change', () => locations.restore(scope.value));
 let programs = [];
 let editing = null;
 
@@ -119,7 +104,8 @@ function openEditor(p) {
   const values = p || { slots: 10, max_gwa: '2.00', income_ceiling: 250000, target_province: 'Pangasinan', state: 'open' };
   FIELDS.forEach(k => { const n = document.getElementById(k); n.value = values[k] ?? ''; n.removeAttribute('aria-invalid'); });
   scope.value = values.coverage || 'unspecified';
-  updateCoverage();
+  const old = [values.coverage_municipality, values.coverage_province].filter(Boolean).join(', ');
+  locations.restore(scope.value, values.coverage_code, old);
   show(formMsg, '');
   dialog.showModal();
   document.getElementById('title').focus();
@@ -139,8 +125,9 @@ f.addEventListener('submit', async e => {
   if (body.title.length < 3) return fail('Title must be at least 3 characters.', 'title');
   if (!body.sponsor) return fail('Sponsor is required.', 'sponsor');
   if (!body.funding_type) return fail('Choose a funding type.', 'funding_type');
-  if (province.required && !body.coverage_province) return fail('Enter a province.', province.id);
-  if (town.required && !body.coverage_municipality) return fail('Enter a city or municipality.', town.id);
+  const problem = locations.problem();
+  if (problem) return fail('Complete the geographic coverage selection.', problem);
+  Object.assign(body, locations.values());
   if (!/^\d+$/.test(body.slots) || Number(body.slots) < 1) return fail('Slots must be a whole number, 1 or more.', 'slots');
   if (!(Number(body.max_gwa) >= 1 && Number(body.max_gwa) <= 5)) return fail('Maximum GWA must be from 1.00 to 5.00.', 'max_gwa');
   if (!(Number(body.income_ceiling) > 0)) return fail('Income ceiling must be more than 0.', 'income_ceiling');
@@ -159,7 +146,13 @@ f.addEventListener('submit', async e => {
 
 async function quickUpdate(p, changes, done) {
   try {
-    await api('/api/scholarships/' + p.id, { method: 'PUT', body: { ...p, ...changes } });
+    const body = { ...p, ...changes };
+    if (!p.coverage_code && ['province', 'municipality'].includes(p.coverage)) {
+      delete body.coverage_province;
+      delete body.coverage_municipality;
+      body.keep_coverage = true;
+    }
+    await api('/api/scholarships/' + p.id, { method: 'PUT', body });
     toast(done);
     await load();
   } catch (err) { show(document.getElementById('msg'), err.message, 'error'); }
