@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<title>Geographic browser checks</title>
+<iframe width="{{ width }}" height="844" title="Application under test"></iframe>
+<script>
+const frame = document.querySelector('iframe');
+const doc = () => frame.contentDocument;
+const byId = id => doc().getElementById(id);
+const check = (ok, message) => { if (!ok) throw Error(message); };
+async function until(test, message) {
+  for (let i = 0; i < 120; i++) {
+    if (test()) return;
+    await new Promise(resolve => setTimeout(resolve, 35));
+  }
+  throw Error(message);
+}
+function page(path) {
+  return new Promise(resolve => { frame.onload = resolve; frame.src = path; });
+}
+function fits() {
+  check(doc().documentElement.scrollWidth <= {{ width }} + 1, 'Horizontal overflow on ' + frame.src);
+}
+function select(id, value, event = 'change') {
+  const node = byId(id);
+  check(!node.disabled && !node.parentElement.hidden, 'Disabled ' + id);
+  node.value = value;
+  check(node.value === value, 'Missing option ' + id + ' ' + value);
+  node.dispatchEvent(new Event(event, { bubbles: true }));
+}
+async function login(role) {
+  const result = await fetch('/api/auth/login', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({email: role + '01@scholar.test', password: {{ password|tojson }}})
+  });
+  check(result.ok, 'Demo login');
+}
+
+async function exercise() {
+  await page('/scholarships');
+  const cards = () => doc().querySelectorAll('#list .program-card').length;
+  await until(() => byId('region').options.length === 20 && cards() === 20, 'Initial directory');
+  const regions = [...byId('region').options].slice(2).map(o => o.text);
+  check(regions.every((n,i) => !i || n.localeCompare(regions[i-1], 'en') >= 0), 'Region ordering');
+  select('region','0100000000');
+  select('province','0105500000');
+  select('municipality','0105546000');
+  await until(() => cards() === 10, 'Urdaneta plus wider programs');
+  select('funding','public');
+  select('q','Merit','input');
+  doc().querySelector('[data-status="Available"]').click();
+  await until(() => cards() === 1, 'Combined filters');
+  select('province','0103300000');
+  check(!byId('municipality').value, 'Town reset');
+  await until(() => byId('list').textContent.includes('No matching scholarships'), 'Empty result');
+  select('region','1300000000');
+  check(!byId('province').value && byId('province').disabled, 'NCR province reset');
+  select('municipality','1381701000');
+  fits();
+  byId('reset').click();
+  await until(() => cards() === 20, 'Clear filters');
+  check(['q','funding','region','province','municipality'].every(id => !byId(id).value), 'Filter values reset');
+  check(doc().querySelector('[data-status=""]').getAttribute('aria-pressed') === 'true', 'Reset status');
+  select('region','*');
+  await until(() => cards() === 5, 'Nationwide');
+
+  await login('coordinator');
+  await page('/manage-scholarships');
+  await until(() => byId('body').querySelectorAll('tr').length === 20, 'Program list');
+  byId('new').click();
+  byId('title').value = 'Geography check';
+  byId('sponsor').value = 'Sample';
+  select('funding_type', 'private');
+  select('coverage','municipality');
+  await until(() => !byId('coverage_region').disabled, 'Editor directory');
+  select('coverage_region','1400000000');
+  select('coverage_province','@');
+  select('coverage_municipality','1430300000');
+  check(byId('editor').scrollWidth <= byId('editor').clientWidth + 1, 'Editor width');
+  byId('save').click();
+  const row = () => [...byId('body').rows].find(r => r.textContent.includes('Geography check'));
+  await until(() => row() && !byId('editor').open, 'Save independent city');
+  row().querySelector('button').click();
+  await until(() => byId('coverage_municipality').value === '1430300000', 'Restore Baguio');
+  check(byId('coverage_province').value === '@', 'Restore direct selection');
+  select('coverage_region','0100000000');
+  select('coverage_province','0105500000');
+  select('coverage_municipality','0105546000');
+  byId('save').click();
+  await until(() => row()?.textContent.includes('Urdaneta'), 'Save changed coverage');
+  fits();
+
+  await login('applicant');
+  await page('/apply?scholarship=1');
+  await until(() => !byId('form-wrap').hidden, 'Application form');
+  select('region','1300000000');
+  select('municipality','1381701000');
+  for (const [id, value] of Object.entries({student_no:'DEMO-01', name:'Sample Person', gwa:'1.50', income:'120000'})) {
+    byId(id).value = value;
+  }
+  fits();
+  byId('save').click();
+  await until(() => frame.contentWindow.location.pathname === '/applicant-dashboard', 'Submit Pateros');
+  const {applications} = await (await fetch('/api/my-applications')).json();
+  check(applications[0].province === '' && applications[0].municipality === 'Pateros', 'No invented province');
+  await page('/apply?application=' + applications[0].id);
+  await until(() => byId('municipality').value === '1381701000', 'Restore applicant municipality');
+  check(byId('region').value === '1300000000', 'Restore NCR');
+  fits();
+}
+exercise().then(() => document.body.dataset.result = 'PASS')
+  .catch(error => document.body.dataset.result = 'FAIL ' + error.message);
+</script>
+</html>
