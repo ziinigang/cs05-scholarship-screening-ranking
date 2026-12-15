@@ -12,13 +12,11 @@ PASSWORD = "Test@1234"
 
 
 def make_client():
-    """Fresh seeded app on a temporary database. Province API is mocked (never the internet)."""
+    """Fresh seeded app on a temporary database with offline PSGC and email disabled."""
     tmp = tempfile.TemporaryDirectory()
     patcher = ExitStack()
     patcher.enter_context(patch.dict(os.environ, {"EMAIL_API_KEY": "", "EMAIL_FROM": "",
                                                  "APP_BASE_URL": ""}))
-    patcher.enter_context(patch("routes.application_routes.get_provinces",
-                                return_value=["Pangasinan", "La Union", "Tarlac"]))
     app = create_app(os.path.join(tmp.name, "t.db"))
     return app.test_client(), tmp, patcher
 

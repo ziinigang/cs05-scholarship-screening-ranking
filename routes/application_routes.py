@@ -14,6 +14,7 @@ from routes.common import (APPLICATION_SELECT, STAFF, audit, decorate,
                            delete_application_files, load_scholarship, owned_or_staff,
                            score_breakdown)
 from routes.util import error
+from services import psgc
 from services.psgc import get_provinces
 
 bp = Blueprint("applications", __name__)
@@ -55,6 +56,21 @@ def _with_breakdown(conn, row):
     program, _ = load_scholarship(conn, row["scholarship_id"])
     data["score_breakdown"] = score_breakdown(row, program)
     return data
+
+
+@bp.get("/api/psgc/directory")
+def geographic_directory():
+    """The same public hierarchy backs browsing, management and application forms."""
+    try:
+        directory = psgc.get_directory()
+    except PSGCServiceError as exc:
+        return error(str(exc), 503)
+    response = jsonify(release=psgc.RELEASE, as_of=psgc.AS_OF, published=psgc.PUBLISHED,
+                       source=psgc.SOURCE, counts=psgc.COUNTS, places=directory.places)
+    response.cache_control.public = True
+    response.cache_control.max_age = 86400
+    response.add_etag()
+    return response.make_conditional(request)
 
 
 @bp.get("/api/psgc/provinces")

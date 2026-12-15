@@ -1,11 +1,14 @@
 """External API services with the network replaced by mocks (Zheena)."""
 import os
+import tempfile
+from pathlib import Path
 import unittest
 from unittest.mock import MagicMock, patch
 
 import requests
 
 from pipeline.exceptions import EmailServiceError, PSGCServiceError
+from scripts.refresh_psgc import refresh
 from services import psgc
 from services.email import send_result_email
 
@@ -20,25 +23,41 @@ def fake_response(payload):
 
 class TestPSGC(unittest.TestCase):
     def setUp(self):
-        psgc._cache.update(at=0.0, data=None)
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        self.snapshot = Path(directory) / "release.json"
+        self.snapshot.write_bytes(psgc.SNAPSHOT.read_bytes())
 
-    @patch("services.psgc.requests.get")
-    def test_returns_sorted_unique_names_and_caches(self, get):
-        get.return_value = fake_response([{"name": "Tarlac"}, {"name": "Abra"}, {"name": "Abra"}])
-        self.assertEqual(psgc.get_provinces(), ["Abra", "Tarlac"])
-        psgc.get_provinces()
-        self.assertEqual(get.call_count, 1)     # second call came from the cache
+    @patch("scripts.refresh_psgc.requests.get")
+    def test_complete_local_cache_and_provinces(self, get):
+        first = psgc.get_directory()
+        self.assertIs(first, psgc.get_directory())
+        names = psgc.get_provinces()
+        self.assertEqual(len(set(names)), 82)
+        self.assertEqual(names, sorted(names))
+        get.assert_not_called()
 
-    @patch("services.psgc.requests.get", side_effect=requests.Timeout("slow"))
-    def test_timeout_becomes_service_error(self, _):
+    @patch("scripts.refresh_psgc.requests.get", side_effect=requests.Timeout("slow"))
+    def test_timeout_keeps_durable_fallback(self, get):
         with self.assertRaises(PSGCServiceError):
-            psgc.get_provinces()
+            refresh(self.snapshot)
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual(get.call_args.kwargs["timeout"], (5, 20))
+        self.assertEqual(len(psgc.verified(self.snapshot.read_bytes()).places), 1742)
 
-    @patch("services.psgc.requests.get")
-    def test_bad_payload_becomes_service_error(self, get):
-        get.return_value = fake_response({"unexpected": True})
+    @patch("scripts.refresh_psgc.requests.get")
+    def test_malformed_incomplete_and_http_errors_leave_file_unchanged(self, get):
+        before = self.snapshot.read_bytes()
+        for bad in (b"invalid", b"[]", before[:120]):
+            get.return_value.content = bad
+            with self.assertRaises(PSGCServiceError):
+                refresh(self.snapshot)
+            self.assertEqual(self.snapshot.read_bytes(), before)
+        get.return_value.raise_for_status.side_effect = requests.HTTPError()
         with self.assertRaises(PSGCServiceError):
-            psgc.get_provinces()
+            refresh(self.snapshot)
+        self.assertEqual(self.snapshot.read_bytes(), before)
+        with self.assertRaises(ValueError):
+            psgc.Directory(psgc.get_directory().places[:-1])
 
 
 @patch.dict(os.environ, {"EMAIL_API_KEY": "mock", "EMAIL_FROM": "office@example.test",

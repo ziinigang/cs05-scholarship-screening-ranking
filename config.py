@@ -46,5 +46,4 @@ MAX_UPLOAD_BYTES = 5 * 1024 ** 2          # 5 MB per image
 ALLOWED_IMAGE_TYPES = {"png": "image/png", "jpeg": "image/jpeg", "webp": "image/webp"}
 
 # External APIs
-PSGC_PROVINCES_URL = "https://psgc.gitlab.io/api/provinces/"   # PSGC data, no key needed
 RESEND_URL = "https://api.resend.com/emails"                    # email API, key in .env
