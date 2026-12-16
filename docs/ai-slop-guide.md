@@ -3,7 +3,7 @@
 1. **Generate the slop version.** In a new, empty folder, give an AI tool one short prompt, for example:
    `Make a scholarship application dashboard with a form and a ranked list. Python Flask.`
    Accept the result as it is. Our result is saved in `ai-slop/index.html`. It is never deployed.
-2. **Screenshots.** The slop version and this system's application form were captured at the same sizes:
+2. **Screenshots.** The slop version and the original presentation version of the engineered form were captured at the same sizes:
    desktop (1280 × 800) and phone (390 × 844), saved as `static/compare/slop-desktop.png`, `slop-phone.png`,
    `engineered-desktop.png`, `engineered-phone.png`. The `/compare` page shows them side by side.
 3. **One feature before and after:** the application form (validation, error handling, document uploads).
@@ -24,7 +24,7 @@
 | Code structure | One HTML file with inline CSS and script; no backend | Blueprints (`routes/`), `services/`, `pipeline/`, `models/` |
 | Readability | Hard-coded province list and limits in the page | Small functions, docstrings, named constants in `config.py` |
 | Validation | Only a browser-side GWA range check | Server-side `check_row` on every POST/PUT, image signature and size checks, plus form checks in the browser |
-| Error handling | `alert()` pop-up; shows "submitted successfully" though nothing is saved | One `{"error": ...}` format, custom exceptions, inline messages, friendly API-down fallback |
+| Error handling | `alert()` pop-up; shows "submitted successfully" though nothing is saved | One `{"error": ...}` format, custom exceptions, inline messages, local PSGC directory with a clear error if unavailable |
 | Security | No accounts, nothing stored | Hashed passwords, `?` placeholders, role checks, private document URLs, no secrets in code |
 | Accessibility | Labels only | Labels on every input, `role="alert"` messages, focus moves to the bad field, visible focus, dark mode |
 | Responsiveness | Single centered column | Grid layout, off-canvas sidebar, scrolling tables, tested at 390 px |

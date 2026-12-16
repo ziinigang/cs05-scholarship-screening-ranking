@@ -2,7 +2,23 @@
 
 **Updated 16 December 2026 · Local branch `feature/post-presentation-revisions` · Base `main` at `f312b75`**
 
-The [Revision 1.1 geographic integration report](psgc-integration.md) records the follow-up to `e578513`, the source comparison and browser verification. The original four revisions were implemented and tested locally. The branch has not been pushed, merged or deployed. No real email or production database was used. Public PSGC sources were contacted separately for Revision 1.1. The terms and notice require institutional review. Use fictional application records and document images.
+**All four revisions and Revision 1.1 passed the team's local walkthrough.** On 16 December 2026 the team received both the verification and approval messages in a controlled Gmail inbox. This branch remains local. Production delivery, deployment and institutional approval are separate release decisions.
+
+The [Revision 1.1 report](psgc-integration.md) covers the public geographic sources and earlier browser checks. The [current regression record](revision-test-results.txt) covers automated checks with temporary databases and mocked external services.
+
+## Completed manual checks
+
+The team supplied these results from its local walkthrough. The instructions under each revision include extra cases for future rehearsals. Only the observations below are attributed to the team.
+
+| Revision | User-confirmed result |
+|---|---|
+| 1 and 1.1 · Location | Cascading region, province, city and municipality filters worked, including NCR and independent cities. Clearing the filters worked. The coordinator created programs with geographic coverage and the applicant selected a residence. |
+| 2 · Awards | One applicant applied to two public and two private programs. The pipeline produced **76.95**. After the first public approval, the second was blocked with “This student already has an approved public scholarship in this system.” Both private approvals succeeded. Changing the first public decision to Hold allowed the second public approval. |
+| 3 · Policies | Both policy pages opened. The checkbox started unchecked. Submitting without agreement showed validation feedback. Registration succeeded after agreement. The team independently inspected the isolated SQLite database and confirmed the acknowledgment timestamp and policy version `draft-2026-12-16`. |
+| 4 · Verification | The unverified applicant could not apply. Resend accepted the verification request and Gmail received the message. Opening the link and confirming the address unlocked the form. The applicant submitted an application with fictional documents. |
+| 4 · Result | The pipeline completed, the committee approved the application and the coordinator sent the result. Gmail received the approval email. The team also confirmed the in-system applicant notice and duplicate prevention. |
+
+**Scope of the email evidence.** The 16 December 2026 test used `onboarding@resend.dev`, one controlled Gmail recipient and a local application URL. The team's inbox observations establish receipt of these two messages. No provider delivery event or new screenshot is claimed. The [presentation screenshots](../README.md#screenshots) show earlier screens. The [historical test screenshot](screenshots/test-results.png) shows 128 tests. The current 185-test run is recorded separately as text.
 
 ## Starting point
 
@@ -19,6 +35,8 @@ Start in the repository with dependencies installed in the virtual environment. 
 $demo = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))
 $env:DATABASE_PATH = Join-Path $demo.FullName 'demo.db'
 $env:PYTHON_DOTENV_DISABLED = '1'
+$env:FLASK_SKIP_DOTENV = '1'
+$env:EMAIL_TEST_MODE = 'false'
 $env:SECRET_KEY = python -c "import secrets; print(secrets.token_hex(32))"
 $env:APP_BASE_URL = 'http://127.0.0.1:5050'
 $env:EMAIL_API_KEY = ''
@@ -26,7 +44,7 @@ $env:EMAIL_FROM = ''
 python -m flask --app app run --port 5050
 ```
 
-Open [the local application](http://127.0.0.1:5050). Use the sample credentials in README section 12. Use separate browser profiles or log out between roles. The fresh demonstration includes preverified fictional applicant accounts. New registrations still require a valid link. Stop the server with Ctrl+C. Keep the demo folder private and separate from real records.
+Open [the local application](http://127.0.0.1:5050). Use the [fictional accounts](../README.md#sample-test-accounts) in README section 12. Use separate browser profiles or log out between roles. The fresh demonstration includes preverified fictional applicant accounts. New registrations still require a valid link. Stop the server with Ctrl+C. Keep the demo folder private and separate from real records.
 
 ## Revision 1 and 1.1 — Geographic coverage
 
@@ -36,7 +54,7 @@ Browse, Manage scholarships and Apply share `static/js/geography.js` and `templa
 
 A region includes its local programs and nationwide programs. A province includes its own programs, dependent localities and nationwide programs. A city or municipality includes its exact matches, its applicable province and nationwide programs. Independent cities do not inherit province coverage. Unspecified and unresolved coverage remains visible without a location filter. The residency target remains a separate scoring rule.
 
-**Manual check**
+**Repeat the check**
 
 1. As coordinator, create three available programs with the same search word. Select Nationwide, Ilocos Region → Pangasinan, and Ilocos Region → Pangasinan → Lingayen respectively. Set the third scoring province to Tarlac. Reopen each record.
 2. Search for the word on Browse Scholarships. Select Available, Ilocos Region, Pangasinan, then Lingayen. Check for all three. Choose Urdaneta City and expect two, then Nationwide only and expect one.
@@ -54,7 +72,7 @@ A region includes its local programs and nationwide programs. A province include
 - `routes/common.py` matches by the same registered account **or** a matching trimmed, case-insensitive student number. A CSV row can match an online application by student number without an account. Names and email addresses are not used. The institution must ensure consistent and unique student numbers. Different identifiers across unlinked records can miss a match. Shared incorrect numbers can cause false matches.
 - An unclassified program needs coordinator review before a new approval. A matching unclassified existing award also requires review before another public approval. Older decisions remain intact. Staff must reconcile any historical conflicts. External scholarships are outside the database.
 
-**Manual check**
+**Repeat the check**
 
 1. Create two public and two private programs with open deadlines, one slot each, GWA limit 2.00 and income ceiling PHP 250,000. Edit each to confirm its type persists. Try leaving the type blank and check the error. Filter by each funding type.
 2. Using the fresh applicant01 account, apply to all four with the same fictional student number, GWA 1.50, annual income 120000 and two sample PNGs for each program. Leave the essay blank. Set the program target and applicant province to Pangasinan for the 76.95 example.
@@ -70,7 +88,7 @@ A region includes its local programs and nationwide programs. A province include
 
 The drafts draw on the [Philippine Data Privacy Act of 2012, particularly sections 11, 13 and 16–20](https://privacy.gov.ph/data-privacy-act/). The school must confirm the responsible institution, privacy contact, lawful basis for processing sensitive information, authorized processing and disclosures, retention and deletion schedule, support procedures and final wording. Confirm whether to collect agreements from legacy users. The checkbox alone cannot establish legal compliance. Version and archive approved texts when they change. Set `PRIVACY_CONTACT` only after approval and change `config.POLICY_VERSION` when publishing new terms.
 
-**Manual check**
+**Repeat the check**
 
 1. Open Register while signed out. Read both drafts using the keyboard. Verify the original form remains open, the checkbox is unchecked and the contact is marked pending if unconfigured.
 2. Enter fictional registration details and submit without agreement. Check the inline error and focus. Use the API test in [test_privacy.py](../tests/test_privacy.py) to check missing, false, string, numeric and stale inputs without creating accounts.
@@ -96,23 +114,23 @@ A link lasts 30 minutes. Resend is restricted to the signed-in applicant's own a
 | `accepted` | Resend returned a 2xx response and a message ID. The app stores the provider ID on the result notice. |
 | Confirmed delivery | Check the [Resend delivery event](https://resend.com/docs/webhooks/event-types) for receipt by the destination mail server. Inspect the controlled inbox separately to confirm actual receipt. There is no automated delivery webhook or automatic retry. |
 
-**Manual check without credentials**
+**Repeat the simulation without credentials**
 
 1. Register an approved fictional test identity with the email settings blank. Check the simulation message and the dashboard resend prompt. Ensure a new application is blocked and earlier applications remain visible for a legacy user.
 2. Request another link immediately. Expect a wait message and HTTP 429. After 60 seconds, try again. No raw link should appear in any app response.
 3. On a decided application for a fresh demo applicant, click Notify twice as coordinator. Confirm one in-system notice and a simulation message. Sign in as that applicant and mark it read. Use [the mocked verification tests](../tests/test_verification.py) to exercise confirmation, reuse, expiration, outages and concurrent clicks without contacting Resend.
 
-**Controlled local test with the Resend account mailbox**
+**Controlled local delivery passed on 16 December 2026**
 
 Follow the [PowerShell instructions](../README.md#controlled-local-email-testing) to use an isolated database. With `EMAIL_TEST_MODE=true`, both verification and decision mail require the sender `onboarding@resend.dev`, a loopback `APP_BASE_URL` and an exact case-insensitive match between the intended recipient and the single `EMAIL_TEST_RECIPIENT`. Use [the email associated with the Resend account](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain). The app never redirects a different applicant's mail. Test mode defaults to off, which blocks every `@resend.dev` sender.
 
-Automated tests mock Resend. For a manual test, confirm the address on the same computer, check the provider event and inspect the mailbox separately. Keep the production deployment on a verified sender with test mode disabled.
+The [completed checks](#completed-manual-checks) record actual receipt. In a repeat test, use the same computer to open the loopback link. Record acceptance, any provider events observed and mailbox receipt separately. The API reports acceptance only when Resend returns a successful response with an ID.
 
-**Separate authorized live test with a verified domain, still outstanding**
+**Before production rollout with a verified domain**
 
-1. Obtain approval, a controlled recipient and a sending address on a [verified Resend domain](https://resend.com/docs/dashboard/domains/introduction). Use an isolated environment without real applicant data. Set `EMAIL_API_KEY`, a bare `EMAIL_FROM` address and the correct HTTPS `APP_BASE_URL` through the environment. Loopback HTTP is allowed for same-machine testing. Disable link tracking and restart the test process. Never paste keys or links into reports.
+1. Leave `EMAIL_TEST_MODE` disabled and `EMAIL_TEST_RECIPIENT` unset. Obtain approval, a controlled recipient and a sending address on a [verified Resend domain](https://resend.com/docs/dashboard/domains/introduction). Use an isolated environment without real applicant data. Set `EMAIL_API_KEY`, a bare `EMAIL_FROM` address and the correct HTTPS `APP_BASE_URL` through the environment. Disable link tracking and restart the test process. Never paste keys or links into reports.
 2. Register the controlled address. Check the provider request, delivery event and actual inbox, including spam. Wait for the cooldown, resend and verify that the older link fails. Confirm the newest link, refresh the dashboard and test a second use. For expiry use a separate controlled registration and wait at least 30 minutes.
-3. Apply, upload fictional documents, run the pipeline, record a committee decision, then click Notify twice. Confirm a single app notice, a single result email request, correct program and status, dashboard link and absence of sensitive details. Record the time, redacted evidence and inbox result separately. No successful real delivery is claimed here.
+3. Apply, upload fictional documents, run the pipeline, record a committee decision, then click Notify twice. Confirm a single app notice, a single result email request, correct program and status, dashboard link and absence of sensitive details. Record the time, redacted evidence and inbox result separately. This checklist applies to the production configuration.
 
 ## Database and migration
 
@@ -126,7 +144,7 @@ Automated tests mock Resend. For a manual test, confirm the address on the same 
 | 7 | `scholarships.coverage_code`, `applications.locality_code` | Nullable ten-digit text identifiers. Only unambiguous matches are filled. No existing names, rankings or decisions are edited. |
 
 1. Stop writers, back up the database consistently together with uploads and generated reports, and prove a restore works in a separate folder. Rehearse there first. Do not run the explicit reset command `python -m scripts.seed` on a database you want to keep.
-2. `db.init_db` reads `PRAGMA user_version`. It retains the earlier pre-v2 upgrade for old layouts. Starting from version 2, it checks column names, adds missing fields and commits the new version. Reopening version 7 does not repeat the changes. The old version of the app is not a downgrade tool.
+2. `db.init_db` reads `PRAGMA user_version`. The older v0/v1 path rebuilds affected tables and normalizes invalid slot counts. Review those layouts separately. The populated migration evidence here covers v2 and v6. Starting from version 2, it checks column names, adds missing fields and commits the new version. Reopening version 7 does not repeat the changes. Restore a verified backup to roll back.
 3. Compare application identifiers, scores, rankings, documents, decisions, notices and audit rows before and after. Check `PRAGMA user_version` equals 7, `PRAGMA integrity_check` returns ok, and `PRAGMA foreign_key_check` returns no rows. Verify another restart leaves the records unchanged.
 4. Review unknown coverage and funding, student-number quality, and any existing conflicting awards with authorized staff. Do not fabricate confirmations. If a migration or comparison fails, keep writers stopped and restore the verified pre-upgrade backup with the matching software before reopening.
 
@@ -134,7 +152,7 @@ Automatic demo setup checks all eight tables under a write lock. This protects C
 
 ## Verification record
 
-The results below include the original four revisions, geographic integration and local email testing. The initial baseline ran on an isolated copy of the starting revision. Subsequent checks used temporary SQLite databases and mock external calls. Focused runs overlap and should not be added to the full-suite total.
+The automated results below cover the four revisions, geographic integration and local email mode. The initial baseline ran on an isolated copy of the starting revision. Subsequent checks used temporary SQLite databases and mock external calls. Focused runs overlap and should not be added to the full-suite total.
 
 | Check | Passed | Failures / errors |
 |---|---:|---:|
@@ -147,13 +165,15 @@ The results below include the original four revisions, geographic integration an
 | Upload cleanup and regression | 19 | 0 / 0 |
 | Original post-presentation discovery | 164 | 0 / 0 |
 | Revision 1.1 discovery | 176 | 0 / 0 |
-| Full suite with controlled local email testing | **185** | **0 / 0** |
+| Final local discovery, including mocked test-mode mail | **185** | **0 / 0** |
 
-The final run had zero skips and no temporary-file warnings. [Test names and final output](revision-test-results.txt) are included. The migration test constructed a populated v2 fixture and compared every original column across eight tables after repeated initialization. Both fresh and migrated schemas passed integrity and foreign-key checks. The real development and deployed databases were not migrated in this session.
+The final discovery run took **86.672 seconds** on Windows with Python 3.14.7. It had zero skips. Dotenv loading was disabled. Email requests were simulated or mocked. [Test names and final output](revision-test-results.txt) are included. The migration test constructed a populated v2 fixture and compared every original column across eight tables after repeated initialization. Both fresh and migrated schemas passed integrity and foreign-key checks. The real development and deployed databases were not migrated in this session.
 
-The 14 December Chrome headless checks on a temporary local server at 390 and 1344 CSS pixels covered combined browsing and reset, required coordinator funding and municipal creation with mocked province suggestions, unchecked agreement feedback and focus, simulated registration, and confirmation with an intercepted test link. They checked page overflow. These checks do not certify screen reader support, physical mobile devices, other browsers or a running Render deployment. The separate mail test remains open.
+The 14 December Chrome headless checks on a temporary local server at 390 and 1344 CSS pixels covered combined browsing and reset, required coordinator funding and municipal creation with mocked province suggestions, unchecked agreement feedback and focus, simulated registration, and confirmation with an intercepted test link. They checked page overflow. These checks do not certify screen reader support, physical mobile devices, other browsers or a running Render deployment. The later Gmail demonstration is recorded under [Completed manual checks](#completed-manual-checks).
 
-The 16 December [geographic walkthrough](psgc-integration.md) and `python -m tests.geography_browser` cover both widths using the bundled release. The new upgrade test also checks every original column across all eight populated v6 tables.
+The 16 December rerun of `python -m tests.geography_browser` passed at both 390 and 1344 CSS pixels using the bundled release. These [geographic browser checks](psgc-integration.md#verification-and-manual-walkthrough) are separate from unittest discovery. The v6 upgrade test also compared every original column across all eight populated tables and checked integrity and foreign keys after two starts.
+
+A separate startup check used a fresh demo database, matched all 37 documented API operations to Flask routes, checked the three sample roles and verified the seeded counts and ranking example. The credential review checked repository text and reachable local Git history for common secret formats and sensitive filenames. It found public examples and test fixtures, with no apparent live credentials. Local environment files and private databases were excluded.
 
 ## Files and code map
 
@@ -181,10 +201,10 @@ For a presentation, follow one request from the page to its Flask route, then to
 
 ## Review and merge
 
-The local history begins at `f312b75`. The location, classification, policy and mail commits are `2d26c22`, `7535dfd`, `fb71f69` and `0545239`. Commit `8b1ee82` guards startup against seeding over imported records. Commit `bef498b` adds workflow and migration regression coverage. The original report was committed as `e578513`. Revision 1.1 follows on the same branch.
+The revision branch starts from `f312b75`. The location, classification, policy and mail commits are `2d26c22`, `7535dfd`, `fb71f69` and `0545239`. Commit `8b1ee82` guards startup against seeding over imported records. Commit `bef498b` adds workflow and migration regression coverage. The original report was committed as `e578513`. Revision 1.1 ends at `00d550d`. Commit `daf8ab9` limits Resend testing to one matching recipient and a loopback URL.
 
 1. Inspect the branch and files. Confirm there are no unreviewed changes. Check that `main` is still the intended base.
-2. Use the virtual environment and run the complete suite. Rehearse the four walkthroughs and migration checks. Review the draft policies, pending owner decisions, email configuration and operational limitations separately.
+2. Use the virtual environment and run the complete suite. Review the completed walkthroughs and migration checks. Recheck any workflow affected by later changes. Review the draft policies, pending owner decisions, email configuration and operational limitations separately.
 3. If the base changes, review the differences and rerun tests before merging. After express approval only, merge locally using the second block or use the team's approved pull request workflow. Keep publishing and deployment separate.
 
 ```powershell
@@ -196,7 +216,7 @@ git diff main...feature/post-presentation-revisions
 python -m unittest discover -s tests -v
 ```
 
-The following example has **not** been executed. Fast-forward only stops if the branches have diverged.
+The following example has **not** been executed. After explicit approval, use it only when `main` remains an ancestor of the reviewed branch. A fast-forward preserves the individual commits and stops on divergence. Review automatic deployment settings before publishing changes.
 
 ```powershell
 git switch main
@@ -204,4 +224,4 @@ git merge --ff-only feature/post-presentation-revisions
 python -m unittest discover -s tests -v
 ```
 
-Before any live use, restrict staff accounts, remove shared demo access, use stable private secrets and persistent storage, approve backup and retention procedures, and complete the controlled delivery checks. The [Render free service documentation](https://render.com/docs/free) describes the loss of local data on restart. A working demo is insufficient evidence of durable storage or institutional approval.
+Before any live use, restrict staff accounts, remove shared demo access, use stable private secrets and persistent storage, approve backup and retention procedures, and check delivery again with an authorized production domain. Review each future PSGC release before replacing the bundled directory. The [Render free service documentation](https://render.com/docs/free) describes the loss of local data on restart. A working demo is insufficient evidence of durable storage or institutional approval.

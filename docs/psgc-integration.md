@@ -95,6 +95,8 @@ For a new release, review the PSA update and changes to code mappings. Update th
 
 ## Verification and manual walkthrough
 
+**User-confirmed walkthrough.** The team passed the cascading region, province, city and municipality filters, including NCR and independent cities. Clearing filters, setting program coverage during coordinator creation and choosing an applicant residence also passed. These observations are separate from the earlier automated checks below.
+
 | Check | Observed result |
 |---|---|
 | Baseline at `e578513` | 164 passed in 73.184 seconds |
@@ -102,6 +104,8 @@ For a new release, review the PSA update and changes to code mappings. Update th
 | Revision 1.1 `python -m unittest discover -s tests -v` | 176 passed in 76.622 seconds, zero failures, errors or skips on Python 3.14.7. See the [latest regression run](revision-test-results.txt) for subsequent revisions. |
 | `python -m tests.geography_browser` | Headless Chrome passed at 390 and 1344 CSS pixels on temporary localhost databases. Both widths checked overflow, option ordering, combined filters, empty state, reset, nationwide, coordinator edit restoration and applicant submission and reopening. |
 | Database preservation | Fresh initialization and repeated upgrades from synthetic v2 and populated v6 fixtures passed. Compared original columns in eight tables and checked SQLite integrity and foreign keys. |
+
+### Steps to repeat or extend the walkthrough
 
 Use the [isolated local setup](post-presentation-revisions.md#safe-local-walkthrough) and fictional accounts from README section 12. Chrome checks require an installed Chrome or Chromium executable. If it is outside the default locations, set `CHROME_PATH`.
 
@@ -113,7 +117,7 @@ Use the [isolated local setup](post-presentation-revisions.md#safe-local-walkthr
 6. Run the pipeline as coordinator and inspect the ranking as committee. Check that an applicant in Pateros earns zero Pangasinan residency points while a matching Pangasinan applicant earns 15. Test the same choices at a narrow viewport.
 7. For offline checks, keep localhost accessible and disconnect external internet access. Reload the three pages and repeat a selection. Run `python -m unittest tests.test_services tests.test_geography -v` for mocked timeout, malformed response, cache and migration checks.
 
-These are local checks using temporary test databases. The original development database was never opened for migration, seeding or testing. The work did not test a physical phone, production deployment or real email delivery.
+The geographic browser checks ran against temporary databases at simulated viewport sizes. Physical device and Render testing remain separate. The team confirmed actual verification and approval messages in Gmail during the [controlled local email walkthrough](post-presentation-revisions.md#completed-manual-checks). No production deployment is claimed.
 
 ## Files and commits
 

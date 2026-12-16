@@ -1,4 +1,4 @@
-CS-05 controlled local email testing | 2026-12-16 | Windows | Python 3.14.7
+CS-05 final post-presentation regression | 2026-12-16 | Windows | Python 3.14.7
 python -m unittest discover -s tests -v
 Temporary databases, dotenv disabled, external requests mocked. Pipeline logs omitted.
 
@@ -188,5 +188,5 @@ test_simulation_and_provider_failure_preserve_login (test_verification.TestVerif
 test_unverified_gets_in_system_only (test_verification.TestVerification.test_unverified_gets_in_system_only)
 test_valid_email_private_digest_and_single_use (test_verification.TestVerification.test_valid_email_private_digest_and_single_use)
 
-Ran 185 tests in 82.643s
+Ran 185 tests in 86.672s
 OK

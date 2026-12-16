@@ -11,7 +11,7 @@
       <p>ELEC4-B Group 2 (CS-05), PSU BSIT IV, SY 2026&ndash;2027. Coordinators publish several scholarship programs, each with its own
         slots and rules. Applicants agree to the draft policies, verify email, apply to programs and upload image evidence (report card or Form 137, barangay certificate).
         A Python pipeline validates and cleans the data, checks documents and eligibility, computes weighted scores and ranks applicants
-        inside each program. The committee decides within the slots, and applicants follow a five-step status: Pending, Under Review,
+        inside each program. The committee decides within the slots, and applicants see one of five statuses, Pending, Under Review,
         Approved, Rejected or Waitlisted.</p>
     </div>
   </div>
@@ -34,11 +34,12 @@
       <div class="arch-item live">Coordinator (administrator)<small>Manages programs and slots, runs the pipeline, sends notifications</small></div>
     </div>
   </div>
-  <div class="arch-link">HTTPS</div>
+  <div class="arch-link">Loopback HTTP for testing · HTTPS for deployment</div>
 
   <div class="card arch-layer"><b>Hosting and delivery</b>
     <div class="arch-items">
-      <div class="arch-item live">Render web service (free plan)<small>gunicorn wsgi:app · seeds itself when the disk is empty</small></div>
+      <div class="arch-item live">Local Flask server<small>Verified locally with fictional application records</small></div>
+      <div class="arch-item inactive">Render configuration<small>Free plan · gunicorn wsgi:app · revision awaiting deployment approval</small></div>
       <div class="arch-item live">GitHub repository<small>Feature branches and pull requests</small></div>
       <div class="arch-item live">Local fonts and jsDelivr<small>Self-hosted Plus Jakarta Sans and Fraunces. Mermaid 10 via CDN on the pipeline page.</small></div>
     </div>
@@ -79,11 +80,11 @@
     <div class="arch-items">
       <div class="arch-item live">users<small>Policy version and timestamp, verification time, token hash, expiry and limits</small></div><div class="arch-item live">scholarships<small>coverage_code, funding and separate residency target</small></div>
       <div class="arch-item live">applications<small>locality_code, saved names and uniqueness by program and student number</small></div>
-      <div class="arch-item live">documents<small>image metadata; files in data/uploads</small></div>
+      <div class="arch-item live">documents<small>Image metadata in SQLite. Files in uploads/ beside the database</small></div>
       <div class="arch-item live">evaluations<small>latest_decisions identifies current awards</small></div><div class="arch-item live">notifications<small>In-system notice, evaluation reference, email status and provider ID</small></div>
       <div class="arch-item live">audit_log</div><div class="arch-item live">pipeline_runs</div>
       <div class="arch-item live">latest_decisions (view)</div>
-      <div class="arch-item live">data/processed/last_run_report.csv</div>
+      <div class="arch-item live">processed/last_run_report.csv<small>Beside the database</small></div>
     </div>
   </div>
   <div class="arch-link">HTTPS · external API calls with timeouts</div>
@@ -91,7 +92,8 @@
   <div class="card arch-layer"><b>External APIs and payments</b>
     <div class="arch-items">
       <div class="arch-item live">PSA PSGC publication<small>2026 Q3 workbook. The maintenance command checks the release hash and falls back to a pinned mirror.</small></div>
-      <div class="arch-item simulated">Resend email API<small>Verification and decision email. Requires a key, authorized sender and app origin. Simulation sends nothing.</small></div>
+      <div class="arch-item live">Resend email API<small>Verification and approval emails received in a controlled Gmail inbox during local testing</small></div>
+      <div class="arch-item simulated">Email simulation<small>Missing settings, test-mode mismatches and fictional scholar.test accounts make no send request.</small></div>
       <div class="arch-item planned">Payments<small>Not needed: the system collects no money</small></div>
     </div>
   </div>
@@ -99,10 +101,10 @@
   <h2 style="margin-top:1.6rem">Proposed build and deployment path</h2>
   <div class="card">
     <div class="stage-flow">
-      <b class="live">Local development</b> → <b class="live">GitHub pull request</b> → <b class="live">Render build: pip install -r requirements.txt</b>
-      → <b class="live"><a href="https://cs05-scholarship-screening-ranking.onrender.com" target="_blank" rel="noopener noreferrer">Project URL</a></b>
+      <b class="live">Local development</b> → <b>Review and approved merge</b> → <b>Authorized Render build with pip install -r requirements.txt</b>
+      → <b><a href="https://cs05-scholarship-screening-ranking.onrender.com" target="_blank" rel="noopener noreferrer">Existing project URL</a></b>
     </div>
-    <p class="hint">Run <code>gunicorn wsgi:app</code> after review. Free hosting can lose local records and images on restart. Automatic demo seeding runs only on an empty database.</p>
+    <p class="hint">This revision has been tested locally and awaits release approval. The configured start command is <code>gunicorn wsgi:app</code>. Free hosting can lose local records and images on restart. Automatic demo seeding runs only on an empty database.</p>
   </div>
 
   <h2 style="margin-top:1.6rem">Geographic directory</h2>
@@ -111,7 +113,7 @@
       → <b>Flask memory cache</b> → <b>GET /api/psgc/directory</b> → <b>Three cascading selectors</b></div>
     <p>As of 30 September 2026 the directory contains 18 regions, 82 provinces, 149 cities and 1,493 municipalities.
       The browser caches it for 24 hours. The application keeps serving the bundled version during provider outages.
-      The refresh command contacts the sources without sending any applicant data.</p>
+      Maintainers must review future releases, validate the replacement directory and restart the app. The refresh command sends no applicant data.</p>
     <p>The region leads to a province and then a city or municipality. Locations without a province link directly
       to their region. A local search includes applicable wider coverage and nationwide awards.
       The scoring target stays separate. The directory validates place identity, while staff review proof of residence.</p>
@@ -120,15 +122,14 @@
   <h2 style="margin-top:1.6rem">Processing pipeline</h2>
   <div class="card">
     <div class="stage-flow"><b>Acquire</b> → <b>Validate</b> → <b>Clean</b> → <b>Process</b> → <b>Store</b> → <b>REST API</b> → <b>Dashboard</b></div>
-    <p class="hint">Bad rows and duplicates (same student number in the same program) are rejected with a reason. Online applications without
-      both required documents stay Pending. Scoring uses GWA (50%), income (35%) and residency (15%). Each stage writes its input, output, rejects, status and time to <code>pipeline_runs</code>.</p>
+    <p class="hint">Bad rows and duplicates (same student number in the same program) are rejected with a reason. Online applications that meet the academic and income rules stay Pending until both required documents are present. Scoring uses GWA (50%), income (35%) and residency (15%). Optional essay scores are kept for reference only. Each stage writes its input, output, rejects, status and time to <code>pipeline_runs</code>.</p>
   </div>
 
   <h2 style="margin-top:1.6rem">Key runtime flows</h2>
   <div class="grid grid-2">
     <div class="card"><b>1. Applying for a scholarship</b>
       <ol>
-        <li>Registration saves the agreement time and policy version. Resend can send a single-use link valid for 30 minutes. Confirmation consumes its hash.</li>
+        <li>Registration records the agreement time and policy version. A single-use email link expires in 30 minutes. Confirmation checks and clears the stored digest and records the verification time.</li>
         <li>The applicant filters available programs by coverage and funding and clicks Apply. Location filters have no effect on eligibility.</li>
         <li>The form and coordinator editor reuse the full directory. The server checks each parent and stores a ten-digit code when the location is confirmed.</li>
         <li><code>POST /api/applications</code> requires a verified account and checks the fields with <code>check_row</code> and that the program is still Available.</li>
@@ -149,7 +150,7 @@
       <ol>
         <li>The coordinator clicks Notify on a decided application.</li>
         <li>An in-system notification is saved (duplicates of the same decision are skipped).</li>
-        <li>Verified addresses can receive an email copy. A provider ID indicates acceptance. Delivery requires separate confirmation. A failed send leaves the notice intact.</li>
+        <li>The app requests an email copy for a verified address. A successful response with a message ID means provider acceptance. The in-system notice survives a failed send.</li>
         <li>The applicant sees the unread count in the sidebar and marks it as read.</li>
       </ol>
     </div>
@@ -163,14 +164,24 @@
     </div>
   </div>
 
+  <h2 style="margin-top:1.6rem">Controlled email walkthrough</h2>
+  <div class="card">
+    <p><strong>16 December 2026 · Team-confirmed local test.</strong> Gmail received the verification message.
+      After confirmation the applicant could submit fictional documents. The pipeline ran, the committee approved the
+      application and the coordinator sent the result. Gmail received the approval email. The team also confirmed
+      the in-system notice and duplicate prevention.</p>
+    <p>Automated tests mock Resend. Inbox receipt was checked manually for one authorized recipient.
+      The app records provider acceptance and has no delivery webhook.</p>
+  </div>
+
   <h2 style="margin-top:1.6rem">Limitations and configuration</h2>
   <div class="card">
     <ul>
-      <li>Set <code>EMAIL_API_KEY</code>, <code>EMAIL_FROM</code> and <code>APP_BASE_URL</code> for Resend. Use a verified domain in production. Confirm delivery separately in Resend and a controlled inbox.</li>
+      <li>Set <code>EMAIL_API_KEY</code>, <code>EMAIL_FROM</code> and <code>APP_BASE_URL</code> for Resend. To reach other applicants, disable test mode and configure a verified sending domain and public HTTPS origin.</li>
       <li>Local testing only. With <code>EMAIL_TEST_MODE=true</code>, the app requires <code>onboarding@resend.dev</code>, a loopback URL and an exact match to the single <code>EMAIL_TEST_RECIPIENT</code>. Other recipients stay simulated.</li>
       <li>The public award rule covers only this database. Draft policies, retention and privacy contact need institutional confirmation.</li>
       <li>Payments are not part of this case study.</li>
-      <li>Uploaded images are kept on the server disk; on Render's free plan they reset with the database (a cloud bucket is planned).</li>
+      <li>Render free storage is temporary. Provide persistent storage and tested backups for the database, uploaded images and reports before using real records.</li>
     </ul>
   </div>
 </div>

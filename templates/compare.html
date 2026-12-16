@@ -37,7 +37,7 @@
           <tr><td>Code structure</td><td>One HTML file with inline CSS and script; no backend</td><td>Flask blueprints, services, models and a five-stage pipeline</td></tr>
           <tr><td>Readability</td><td>Hard-coded province list, magic numbers in the page</td><td>Rules and limits in <code>config.py</code>; small functions with docstrings</td></tr>
           <tr><td>Validation</td><td>Only a GWA range check in the browser</td><td>Browser checks plus server-side <code>check_row</code> on every POST and PUT</td></tr>
-          <tr><td>Error handling</td><td><code>alert()</code> pop-up; shows "submitted" even though nothing is saved</td><td>One <code>{"error": ...}</code> format, custom exceptions, inline messages, PSGC fallback</td></tr>
+          <tr><td>Error handling</td><td><code>alert()</code> pop-up; shows "submitted" even though nothing is saved</td><td>One <code>{"error": ...}</code> format, custom exceptions, inline messages, local PSGC directory and clear errors if unavailable</td></tr>
           <tr><td>Security</td><td>No accounts, nothing stored</td><td>Hashed passwords, roles on every endpoint, <code>?</code> placeholders, image signature checks</td></tr>
           <tr><td>Accessibility</td><td>No live region, no error focus</td><td>Labels on every input, <code>role="alert"</code> messages, focus moves to the bad field, visible focus ring</td></tr>
           <tr><td>Responsiveness</td><td>Centered single column only</td><td>Grid layouts, off-canvas sidebar, tested at 390 px</td></tr>
