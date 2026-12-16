@@ -28,7 +28,7 @@ def _inline_fonts(css):
 
 def export(out=OUT):
     with tempfile.TemporaryDirectory() as tmp:
-        app = create_app(os.path.join(tmp, "export.db"))
+        app = create_app(os.path.join(tmp, "export.db"), auto_seed=False)
         html = app.test_client().get("/architecture").get_data(as_text=True)
     with open(os.path.join(STATIC, "css", "style.css"), encoding="utf-8") as handle:
         css = _inline_fonts(handle.read())
@@ -39,7 +39,7 @@ def export(out=OUT):
     html = html.replace('href="/', 'href="https://cs05-scholarship-screening-ranking.onrender.com/')
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8") as handle:
-        handle.write(html)
+        handle.write("\n".join(line.rstrip() for line in html.splitlines()) + "\n")
     return out
 
 

@@ -68,7 +68,7 @@ class TestDocumentAPI(unittest.TestCase):
         ).get_json()["id"]
 
     def tearDown(self):
-        self.patcher.stop()
+        self.patcher.close()
         self.tmp.cleanup()
 
     def test_document_types_checklist(self):

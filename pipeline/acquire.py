@@ -45,7 +45,7 @@ class AcquireStage(PipelineStage):
             docs = self.documents_by_application()
             cursor = self.conn.execute(
                 "SELECT id, scholarship_id, user_id, student_no, name, gwa, income, province,"
-                " municipality, essay_score FROM applications ORDER BY id")
+                " municipality, essay_score, locality_code FROM applications ORDER BY id")
             while True:                          # read the database 100 rows at a time
                 batch = cursor.fetchmany(100)
                 if not batch:

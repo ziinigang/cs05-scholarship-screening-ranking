@@ -43,6 +43,12 @@
         <div><label class="req" for="sponsor">Sponsor</label><input id="sponsor" required maxlength="120"></div>
         <div><label class="req" for="slots">Slots</label><input id="slots" type="number" min="1" max="1000" required></div>
       </div>
+      <label class="req" for="funding_type">Funding type</label>
+      <select id="funding_type" required>
+        <option value="">Choose a funding type</option>
+        <option value="public">Public · Government-funded</option>
+        <option value="private">Private · Privately funded</option>
+      </select>
       <label for="description">Description</label>
       <textarea id="description" maxlength="1000" placeholder="Who is this program for?"></textarea>
       <div class="field-row">
@@ -53,6 +59,17 @@
         <div><label for="target_province">Residency target province</label><input id="target_province" placeholder="Pangasinan"></div>
         <div><label for="deadline">Deadline</label><input id="deadline" type="date"></div>
       </div>
+      <label for="coverage">Geographic coverage</label>
+      <select id="coverage" aria-describedby="coverage-hint">
+        <option value="unspecified">To be confirmed</option>
+        <option value="nationwide">Nationwide</option>
+        <option value="province">Province-wide</option>
+        <option value="municipality">City or municipality</option>
+      </select>
+      <p id="coverage-hint" class="hint">For browsing only. The residency target above determines scoring.</p>
+      {% from "_geography.html" import geography %}
+      <div class="geo-fields">{{ geography('coverage_') }}</div>
+      <p class="hint" id="coverage_geo-note" role="status"></p>
       <label for="state">Accepting applications?</label>
       <select id="state"><option value="open">Open</option><option value="closed">Closed</option></select>
       <div id="form-msg" role="alert"></div>
@@ -66,11 +83,16 @@
 {% endblock %}
 
 {% block script %}
+<script src="/static/js/geography.js"></script>
 <script>
 const dialog = document.getElementById('editor');
 const f = document.getElementById('f');
 const formMsg = document.getElementById('form-msg');
 const FIELDS = ['title', 'sponsor', 'slots', 'description', 'max_gwa', 'income_ceiling', 'target_province', 'deadline', 'state'];
+FIELDS.push('funding_type', 'coverage');
+const scope = document.getElementById('coverage');
+const locations = locationPicker('coverage_');
+scope.addEventListener('change', () => locations.restore(scope.value));
 let programs = [];
 let editing = null;
 
@@ -81,6 +103,9 @@ function openEditor(p) {
   document.getElementById('editor-title').textContent = p ? 'Edit scholarship' : 'New scholarship';
   const values = p || { slots: 10, max_gwa: '2.00', income_ceiling: 250000, target_province: 'Pangasinan', state: 'open' };
   FIELDS.forEach(k => { const n = document.getElementById(k); n.value = values[k] ?? ''; n.removeAttribute('aria-invalid'); });
+  scope.value = values.coverage || 'unspecified';
+  const old = [values.coverage_municipality, values.coverage_province].filter(Boolean).join(', ');
+  locations.restore(scope.value, values.coverage_code, old);
   show(formMsg, '');
   dialog.showModal();
   document.getElementById('title').focus();
@@ -99,6 +124,10 @@ f.addEventListener('submit', async e => {
   body.income_ceiling = body.income_ceiling.replace(/[,\s₱]/g, '');
   if (body.title.length < 3) return fail('Title must be at least 3 characters.', 'title');
   if (!body.sponsor) return fail('Sponsor is required.', 'sponsor');
+  if (!body.funding_type) return fail('Choose a funding type.', 'funding_type');
+  const problem = locations.problem();
+  if (problem) return fail('Complete the geographic coverage selection.', problem);
+  Object.assign(body, locations.values());
   if (!/^\d+$/.test(body.slots) || Number(body.slots) < 1) return fail('Slots must be a whole number, 1 or more.', 'slots');
   if (!(Number(body.max_gwa) >= 1 && Number(body.max_gwa) <= 5)) return fail('Maximum GWA must be from 1.00 to 5.00.', 'max_gwa');
   if (!(Number(body.income_ceiling) > 0)) return fail('Income ceiling must be more than 0.', 'income_ceiling');
@@ -117,7 +146,13 @@ f.addEventListener('submit', async e => {
 
 async function quickUpdate(p, changes, done) {
   try {
-    await api('/api/scholarships/' + p.id, { method: 'PUT', body: { ...p, ...changes } });
+    const body = { ...p, ...changes };
+    if (!p.coverage_code && ['province', 'municipality'].includes(p.coverage)) {
+      delete body.coverage_province;
+      delete body.coverage_municipality;
+      body.keep_coverage = true;
+    }
+    await api('/api/scholarships/' + p.id, { method: 'PUT', body });
     toast(done);
     await load();
   } catch (err) { show(document.getElementById('msg'), err.message, 'error'); }
@@ -129,7 +164,8 @@ function row(p) {
   const name = el('td'); name.style.minWidth = '230px';
   const link = el('a', p.title); link.href = '/scholarships/' + p.id;
   link.style.fontWeight = '700'; link.style.textDecoration = 'none';
-  name.append(link, el('div', p.sponsor, 'hint'));
+  name.append(link, el('div', p.sponsor, 'hint'), el('div', coverageLabel(p), 'hint'));
+  name.append(fundingBadge(p));
   const status = el('td'); status.append(scholarshipBadge(p.status));
   const slots = el('td'); slots.style.minWidth = '170px'; slots.append(slotMeter(p.approved, p.slots));
   const rules = el('td', 'GWA ≤ ' + num2(p.max_gwa) + ' · ' + peso(p.income_ceiling), 'small');
@@ -138,6 +174,7 @@ function row(p) {
   const edit = el('button', undefined, 'btn-outline btn-sm'); edit.type = 'button'; edit.append(svgIcon('edit'), el('span', 'Edit'));
   edit.addEventListener('click', () => openEditor(p));
   const toggle = el('button', p.state === 'open' ? 'Close' : 'Reopen', 'btn-ghost btn-sm'); toggle.type = 'button';
+  if (!p.funding_type) { toggle.disabled = true; toggle.title = 'Edit to confirm funding first'; }
   toggle.addEventListener('click', () => quickUpdate(p, { state: p.state === 'open' ? 'closed' : 'open' },
     p.title + (p.state === 'open' ? ' closed.' : ' reopened.')));
   const del = el('button', undefined, 'btn-danger btn-sm icon-btn'); del.type = 'button';

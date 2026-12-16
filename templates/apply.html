@@ -54,16 +54,10 @@
         </div>
       </div>
 
-      <div class="field-row">
-        <div>
-          <label class="req" for="province">Province</label>
-          <select id="province" name="province" required><option value="">Loading provinces...</option></select>
-        </div>
-        <div>
-          <label class="req" for="municipality">City / municipality</label>
-          <input id="municipality" name="municipality" required autocomplete="address-level2" placeholder="Lingayen">
-        </div>
-      </div>
+      {% from "_geography.html" import geography %}
+      <div class="geo-fields">{{ geography() }}</div>
+      <p id="geo-note" class="hint" role="status"></p>
+      <p class="hint">Select your residence. The directory checks place names. Staff review your residency document.</p>
 
       <label for="essay_score">Optional essay or extracurricular score (not used in ranking)</label>
       <input id="essay_score" name="essay_score" inputmode="numeric" placeholder="Leave blank if not yet evaluated" aria-describedby="essay-hint">
@@ -135,15 +129,16 @@
 {% endblock %}
 
 {% block script %}
+<script src="/static/js/geography.js"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const f = document.getElementById('f');
 const msg = document.getElementById('msg');
 const save = document.getElementById('save');
 const del = document.getElementById('del');
-const FIELDS = ['student_no', 'name', 'gwa', 'income', 'province', 'municipality', 'essay_score'];
-const REQUIRED = { student_no: 'student number', name: 'full name', gwa: 'GWA', income: 'family income',
-                   province: 'province', municipality: 'city or municipality' };
+const FIELDS = ['student_no', 'name', 'gwa', 'income', 'essay_score'];
+const REQUIRED = { student_no: 'student number', name: 'full name', gwa: 'GWA', income: 'family income' };
+const locations = locationPicker('');
 const REQUIRED_DOCS = {{ REQUIRED_DOCUMENTS|list|tojson }};
 const MAX_BYTES = 5 * 1024 * 1024;
 const isNum = s => /^\d+(\.\d+)?$/.test(s);
@@ -157,25 +152,12 @@ function fail(text, id) {
   show(msg, text, 'error');
   FIELDS.forEach(k => { const n = document.getElementById(k); if (n) n.setAttribute('aria-invalid', k === id); });
   const n = document.getElementById(id);
-  if (n) n.focus();
-}
-
-async function loadProvinces() {
-  const sel = document.getElementById('province');
-  try {
-    const d = await api('/api/psgc/provinces');
-    const ph = el('option', 'Select province'); ph.value = '';
-    sel.replaceChildren(ph, ...d.provinces.map(p => { const o = el('option', p); o.value = p; return o; }));
-  } catch (e) {
-    const input = el('input');
-    input.id = 'province'; input.required = true; input.placeholder = 'Type your province';
-    sel.replaceWith(input);
-    show(document.getElementById('top-msg'), 'The province list is unavailable right now, so please type your province.', 'info');
-  }
+  if (n) { n.setAttribute('aria-invalid', 'true'); n.focus(); }
 }
 
 function fillSummary(p) {
   document.getElementById('sum-sponsor').textContent = p.sponsor;
+  document.getElementById('sum-sponsor').after(fundingBadge(p));
   document.getElementById('sum-title').textContent = p.title;
   document.getElementById('sum-status').replaceChildren(scholarshipBadge(p.status));
   document.getElementById('sum-meter').replaceChildren(slotMeter(p.approved, p.slots));
@@ -241,7 +223,7 @@ document.querySelectorAll('.dropzone').forEach(box => {
 });
 
 function updateChecklist() {
-  const detailsDone = Object.keys(REQUIRED).every(k => (document.getElementById(k).value || '').trim());
+  const detailsDone = !locations.problem() && Object.keys(REQUIRED).every(k => (document.getElementById(k).value || '').trim());
   document.querySelectorAll('#checklist li').forEach(li => {
     const key = li.dataset.check;
     const ok = key === 'details' ? detailsDone : Boolean(chosen[key] || existingDocs[key]);
@@ -250,6 +232,7 @@ function updateChecklist() {
   });
 }
 f.addEventListener('input', updateChecklist);
+f.addEventListener('change', updateChecklist);
 
 // ----- Loading -----
 function showPicker(list) {
@@ -261,6 +244,7 @@ function showPicker(list) {
 }
 
 function lockForm(reason) {
+  locations.lock();
   FIELDS.forEach(k => { document.getElementById(k).disabled = true; });
   document.querySelectorAll('.dropzone input').forEach(i => { i.disabled = true; });
   save.hidden = true; del.hidden = true;
@@ -300,7 +284,12 @@ async function load() {
     return showPicker(scholarships.scholarships);
   }
 
-  await loadProvinces();
+  if (!mine && !(await applicantAccount).email_verified) {
+    document.getElementById('page-sub').textContent = 'Verify your email, then refresh to start your application.';
+    return;
+  }
+  const old = mine ? [mine.municipality, mine.province].filter(Boolean).join(', ') : '';
+  await locations.restore('municipality', mine?.locality_code, old);
   fillSummary(program);
   document.getElementById('form-wrap').hidden = false;
   document.getElementById('page-title').textContent = program.title;
@@ -308,10 +297,6 @@ async function load() {
   if (mine) {
     document.getElementById('mode-label').textContent = 'Your application';
     document.getElementById('page-sub').textContent = 'Submitted ' + formatDate(mine.submitted_at) + '.';
-    const p = document.getElementById('province');
-    if (p.tagName === 'SELECT' && mine.province && ![...p.options].some(o => o.value === mine.province)) {
-      const o = el('option', mine.province); o.value = mine.province; p.append(o);
-    }
     FIELDS.forEach(k => { document.getElementById(k).value = mine[k] ?? ''; });
     document.getElementById('status-badge').replaceChildren(trackingBadge(mine.tracking_status));
     save.querySelector('span').textContent = 'Save changes';
@@ -359,6 +344,9 @@ f.addEventListener('submit', async (e) => {
 
   const missing = Object.keys(REQUIRED).filter(k => !body[k]);
   if (missing.length) return fail('Please enter: ' + missing.map(k => REQUIRED[k]).join(', ') + '.', missing[0]);
+  const problem = locations.problem();
+  if (problem) return fail('Select your complete location.', problem);
+  Object.assign(body, locations.values());
   if (!isNum(body.gwa) || Number(body.gwa) < 1 || Number(body.gwa) > 5) return fail('GWA must be a number from 1.00 to 5.00.', 'gwa');
   if (!isNum(body.income)) return fail('Family income must be a number, 0 or more.', 'income');
   if (body.essay_score && (!isNum(body.essay_score) || Number(body.essay_score) > 100)) return fail('Essay score must be a number from 0 to 100.', 'essay_score');

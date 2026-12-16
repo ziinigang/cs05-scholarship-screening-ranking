@@ -23,7 +23,7 @@ class TestAuth(unittest.TestCase):
         self.client, self.tmp, self.patcher = make_client()
 
     def tearDown(self):
-        self.patcher.stop()
+        self.patcher.close()
         self.tmp.cleanup()
 
     def test_register_logs_in_and_hashes_password(self):
@@ -31,6 +31,7 @@ class TestAuth(unittest.TestCase):
             "/api/auth/register",
             json={
                 "name": "Ana Cruz",
+                "policy_accepted": True,
                 "email": "ana@x.test",
                 "password": "longenough"
             }
@@ -49,6 +50,7 @@ class TestAuth(unittest.TestCase):
         )
 
         ok = {
+            "policy_accepted": True,
             "name": "Ana Cruz",
             "email": "ana@x.test",
             "password": "longenough"
@@ -97,7 +99,7 @@ class TestApplicantWorkflow(unittest.TestCase):
         login(self.client, "applicant01@scholar.test")
 
     def tearDown(self):
-        self.patcher.stop()
+        self.patcher.close()
         self.tmp.cleanup()
 
     def test_create_edit_delete_own_application(self):
@@ -239,7 +241,7 @@ class TestEvaluationsAndNotice(unittest.TestCase):
         self.client, self.tmp, self.patcher = make_client()
 
     def tearDown(self):
-        self.patcher.stop()
+        self.patcher.close()
         self.tmp.cleanup()
 
     def test_committee_evaluation_creates_audit_row(self):
@@ -369,18 +371,22 @@ class TestEvaluationsAndNotice(unittest.TestCase):
             201
         )
 
-    def _create_notifiable_application(self):
+    @patch("services.verification.send_verification_email", return_value={"mode": "accepted"})
+    def _create_notifiable_application(self, send):
         email = "notification.applicant@test.com"
 
         registration = self.client.post(
             "/api/auth/register",
             json={
                 "name": "Notification Applicant",
+                "policy_accepted": True,
                 "email": email,
                 "password": "longenough"
             }
         )
         self.assertEqual(registration.status_code, 201)
+        response = self.client.post("/api/auth/verify-email", json={"token": send.call_args.args[1]})
+        self.assertEqual(response.status_code, 200)
 
         application_response = self.client.post(
             "/api/applications",
@@ -490,6 +496,7 @@ class TestEvaluationsAndNotice(unittest.TestCase):
             "/api/auth/register",
             json={
                 "name": "Another Applicant",
+                "policy_accepted": True,
                 "email": "another.applicant@test.com",
                 "password": "longenough"
             }

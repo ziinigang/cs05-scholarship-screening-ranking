@@ -14,6 +14,7 @@
       <div class="card">
         <div class="row-between">
           <span class="tag" id="d-sponsor"></span>
+          <span id="d-funding"></span>
           <span id="d-status"></span>
         </div>
 
@@ -37,6 +38,7 @@
       <div class="card">
         <h2>Eligibility and scoring</h2>
         <dl class="kv">
+          <div><dt>Geographic coverage</dt><dd id="d-coverage"></dd></div>
           <div><dt>GWA</dt><dd id="d-gwa"></dd></div>
           <div><dt>Annual family income</dt><dd id="d-income"></dd></div>
           <div><dt>Residency points</dt><dd id="d-province"></dd></div>
@@ -82,6 +84,8 @@ async function loadDetail() {
     };
 
     set('d-sponsor', p.sponsor);
+    document.getElementById('d-funding').append(fundingBadge(p));
+    set('d-coverage', coverageLabel(p));
     set('d-title', p.title);
     set('d-desc', p.description || 'No description yet.');
 

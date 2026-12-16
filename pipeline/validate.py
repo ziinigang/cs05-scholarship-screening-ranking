@@ -3,6 +3,7 @@
 import math
 
 import config
+from services.psgc import LocationError, get_directory
 from pipeline.base import PipelineStage
 from pipeline.exceptions import (
     InvalidGWAError,
@@ -16,7 +17,20 @@ from pipeline.exceptions import (
 
 def check_row(row):
     """Return a typed copy of the row or raise a PipelineError subclass."""
+    if row.get("locality_code"):
+        directory = get_directory()
+        try:
+            place = directory.lookup(row["locality_code"], "city", "municipality")
+            province, town = directory.labels(place)
+            if row.get("province") or row.get("municipality"):
+                directory.check_names(place, row.get("province", ""), row.get("municipality", ""))
+        except LocationError as exc:
+            raise PipelineError(str(exc)) from exc
+        row = dict(row, locality_code=place["code"], province=row.get("province") or province,
+                   municipality=row.get("municipality") or town)
     for field in config.REQUIRED_FIELDS:
+        if field == "province" and row.get("locality_code") and not row["province"]:
+            continue  # A verified direct regional child has no province.
         if str(row.get(field) or "").strip() == "":
             raise MissingFieldError(f"Missing required field: {field}")
 

@@ -123,10 +123,27 @@ function emptyState(title, text, iconName) {
 }
 
 // Scholarship card used on the landing and listing pages.
+function fundingBadge(p) {
+  const label = p.funding_type === 'public' ? 'Public' :
+    p.funding_type === 'private' ? 'Private' : 'Funding to confirm';
+  return el('span', label, 'badge plain ' + (p.funding_type ? 'gold' : 'wait'));
+}
+
+function coverageLabel(p) {
+  if (p.coverage === 'nationwide') return 'Nationwide';
+  if (['province', 'municipality'].includes(p.coverage)) {
+    const name = p.coverage === 'province' ? p.coverage_province + ' province' :
+      [p.coverage_municipality, p.coverage_province || p.coverage_region].filter(Boolean).join(', ');
+    return name + (p.coverage_code ? '' : ' (location to confirm)');
+  }
+  return 'Coverage to be confirmed';
+}
+
 function programCard(p, canApply = true) {
   const card = el('article', undefined, 'program-card');
   const top = el('div', undefined, 'row-between');
   top.append(el('span', p.sponsor, 'tag'), scholarshipBadge(p.status));
+  top.append(fundingBadge(p));
   const h = el('h3'); const a = el('a', p.title); a.href = '/scholarships/' + p.id; h.append(a);
   const meta = el('div', undefined, 'program-meta');
   const left = daysLeft(p.deadline);
@@ -140,18 +157,49 @@ function programCard(p, canApply = true) {
   else { apply.setAttribute('aria-disabled', 'true'); apply.classList.add('btn-ghost'); }
   actions.append(view);
   if (canApply) actions.append(apply);
-  card.append(top, h, meta, slotMeter(p.approved, p.slots), actions);
+  card.append(top, h, el('div', coverageLabel(p), 'hint'), meta, slotMeter(p.approved, p.slots), actions);
   return card;
 }
 
 // Only allow same-site paths for ?next= redirects.
 function safeNext(value) {
-  return value && value.startsWith('/') && !value.startsWith('//') ? value : null;
+  return value && value.startsWith('/') && !value.startsWith('//') && !/[\\\r\n\t]/.test(value) ? value : null;
 }
 
 function goHome(user) {
   if (!user) { location.href = '/login'; return; }
   location.href = user.role === 'applicant' ? '/applicant-dashboard' : '/dashboard';
+}
+
+function showVerificationStatus(node, mode) {
+  if (mode === 'accepted') {
+    show(node, 'Resend accepted the request. Check your inbox and spam folder for the latest link. It expires in 30 minutes. Delivery is unconfirmed.', 'info');
+  } else if (mode === 'simulated') {
+    show(node, 'Email simulated. No link was sent. Please ask the administrator to configure email or use a demo account.', 'info');
+  } else {
+    show(node, 'Email request failed. Try requesting a new link in a minute or contact the administrator.', 'error');
+  }
+}
+
+const verifyPanel = document.getElementById('verify-panel');
+const applicantAccount = verifyPanel ? api('/api/auth/me') : null;
+if (verifyPanel) {
+  const resend = document.getElementById('resend-link');
+  const note = document.getElementById('verify-note');
+  applicantAccount.then(user => { verifyPanel.hidden = user.email_verified; })
+    .catch(err => { verifyPanel.hidden = false; show(note, err.message, 'error'); });
+  resend.addEventListener('click', async () => {
+    resend.disabled = true;
+    show(note, 'Requesting a new link…');
+    try {
+      const result = await api('/api/auth/resend-verification', { method: 'POST' });
+      showVerificationStatus(note, result.mode);
+    } catch (err) {
+      show(note, err.message, 'error');
+    } finally {
+      resend.disabled = false;
+    }
+  });
 }
 
 // Sidebar: unread notification count and logout ------------------------

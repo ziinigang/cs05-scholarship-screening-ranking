@@ -3,33 +3,68 @@ from flask import Blueprint, jsonify, request
 
 from auth import roles
 from db import open_db
-from models.scholarship import validate_payload
+from models.scholarship import AVAILABLE, CLOSED, FULL, validate_payload
+from services.psgc import LocationError, get_directory
 from pipeline.exceptions import ScholarshipError
-from routes.common import SCHOLARSHIP_SELECT, audit, load_scholarship, scholarship_dict
+from routes.common import (SCHOLARSHIP_SELECT, audit, load_scholarship, public_award_conflict,
+                           scholarship_dict)
 from routes.util import error
 
 bp = Blueprint("scholarships", __name__)
 
 COLUMNS = ("title", "sponsor", "description", "slots", "max_gwa", "income_ceiling",
-           "target_province", "deadline", "status")
+           "target_province", "deadline", "status", "coverage", "coverage_province",
+           "coverage_municipality", "funding_type", "coverage_code")
 
 
 @bp.get("/api/scholarships")
 def list_scholarships():
-    """Every program with its live status. Optional ?status=Available|Full Slots|Closed and ?q=."""
+    """Browse coverage independently of the scoring target and eligibility rules."""
     wanted = (request.args.get("status") or "").strip().lower()
     text = (request.args.get("q") or "").strip().lower()
+    coverage = request.args.get("coverage", "")
+    funding = request.args.get("funding_type", "")
+    if funding not in ("", "public", "private"):
+        return error("Funding type must be public or private", 400)
+    if wanted and wanted not in (AVAILABLE.lower(), FULL.lower(), CLOSED.lower()):
+        return error("Unknown availability filter", 400)
+    if coverage not in ("", "nationwide"):
+        return error("Invalid coverage filter", 400)
+    directory = get_directory()
+    try:
+        location = directory.selection(request.args)
+    except LocationError as exc:
+        return error(str(exc), 400)
+    if coverage and location:
+        return error("Choose a location or nationwide only.", 400)
     conn = open_db()
     rows = conn.execute(SCHOLARSHIP_SELECT + " ORDER BY s.id").fetchall()
     conn.close()
 
     items = [scholarship_dict(r) for r in rows]
+    if funding:
+        items = [s for s in items if s["funding_type"] == funding]
+    if coverage:
+        items = [s for s in items if s["coverage"] == "nationwide"]
+    if location:
+        items = [s for s in items if s["coverage"] == "nationwide"
+                 or _covers(directory.codes.get(s["coverage_code"]), location)]
     if wanted:
         items = [s for s in items if s["status"].lower() == wanted]
     if text:
         items = [s for s in items
                  if text in s["title"].lower() or text in s["sponsor"].lower()]
     return jsonify({"scholarships": items})
+
+
+def _covers(program, requested):
+    if not program:
+        return False
+    if requested["kind"] == "region":
+        return program["region_code"] == requested["code"]
+    if requested["kind"] == "province":
+        return requested["code"] in (program["code"], program.get("province_code"))
+    return program["code"] in (requested["code"], requested["province_code"])
 
 
 @bp.get("/api/scholarships/<int:scholarship_id>")
@@ -64,20 +99,30 @@ def create_scholarship():
 @bp.put("/api/scholarships/<int:scholarship_id>")
 @roles("coordinator")
 def update_scholarship(scholarship_id):
-    try:
-        values = validate_payload(request.get_json(silent=True))
-    except ScholarshipError as exc:
-        return error(str(exc), 400)
-
     conn = open_db()
+    conn.execute("BEGIN IMMEDIATE")
     program, row = load_scholarship(conn, scholarship_id)
     if program is None:
         conn.close()
         return error("Scholarship not found", 404)
+    try:
+        values = validate_payload(request.get_json(silent=True), existing=program)
+    except ScholarshipError as exc:
+        conn.close()
+        return error(str(exc), 400)
     if values["slots"] < row["approved"]:
         conn.close()
         return error(f"Slots cannot be lower than the {row['approved']} applicants "
                      "already approved", 409)
+
+    if values["funding_type"] == "public" and program.funding_type != "public":
+        for applicant in conn.execute(
+                "SELECT a.* FROM applications a JOIN latest_decisions d ON d.application_id=a.id"
+                " WHERE a.scholarship_id=? AND d.decision='approve'", (scholarship_id,)):
+            problem = public_award_conflict(conn, applicant, reclassifying=scholarship_id)
+            if problem:
+                conn.close()
+                return error("Cannot reclassify. " + problem, 409)
 
     conn.execute(
         f"UPDATE scholarships SET {', '.join(c + ' = ?' for c in COLUMNS)} WHERE id = ?",

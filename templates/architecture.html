@@ -9,18 +9,18 @@
       <span class="eyebrow">System architecture</span>
       <h1>Scholarship Management &amp; Ranking System</h1>
       <p>ELEC4-B Group 2 (CS-05), PSU BSIT IV, SY 2026&ndash;2027. Coordinators publish several scholarship programs, each with its own
-        slots and rules. Applicants register, apply to programs and upload image evidence (report card or Form 137, barangay certificate).
+        slots and rules. Applicants agree to the draft policies, verify email, apply to programs and upload image evidence (report card or Form 137, barangay certificate).
         A Python pipeline validates and cleans the data, checks documents and eligibility, computes weighted scores and ranks applicants
-        inside each program. The committee decides within the slots, and applicants follow a five-step status: Pending, Under Review,
+        inside each program. The committee decides within the slots, and applicants see one of five statuses, Pending, Under Review,
         Approved, Rejected or Waitlisted.</p>
     </div>
   </div>
 
   <div class="card">
     <div class="arch-legend" aria-label="Status legend">
-      <span class="live">Live: built and running</span>
+      <span class="live">Implemented in this version</span>
       <span class="inactive">Inactive: set up but not switched on</span>
-      <span class="simulated">Simulated: works without the real service</span>
+      <span class="simulated">Simulation available with email disabled</span>
       <span class="planned">Planned: not built yet</span>
     </div>
   </div>
@@ -29,18 +29,19 @@
 
   <div class="card arch-layer"><b>Users</b>
     <div class="arch-items">
-      <div class="arch-item live">Applicant<small>Registers, applies to several programs, uploads documents, tracks status</small></div>
+      <div class="arch-item live">Applicant<small>Reviews policies, verifies email, applies to several programs, uploads documents, tracks status</small></div>
       <div class="arch-item live">Committee member<small>Reviews rankings and documents, approves / rejects / holds / waitlists</small></div>
       <div class="arch-item live">Coordinator (administrator)<small>Manages programs and slots, runs the pipeline, sends notifications</small></div>
     </div>
   </div>
-  <div class="arch-link">HTTPS</div>
+  <div class="arch-link">Loopback HTTP for testing · HTTPS for deployment</div>
 
   <div class="card arch-layer"><b>Hosting and delivery</b>
     <div class="arch-items">
-      <div class="arch-item live">Render web service (free plan)<small>gunicorn wsgi:app · seeds itself when the disk is empty</small></div>
+      <div class="arch-item live">Local Flask server<small>Verified locally with fictional application records</small></div>
+      <div class="arch-item inactive">Render configuration<small>Free plan · gunicorn wsgi:app · revision awaiting deployment approval</small></div>
       <div class="arch-item live">GitHub repository<small>Feature branches and pull requests</small></div>
-      <div class="arch-item live">Google Fonts and jsDelivr CDN<small>Plus Jakarta Sans, Fraunces, Mermaid 10</small></div>
+      <div class="arch-item live">Local fonts and jsDelivr<small>Self-hosted Plus Jakarta Sans and Fraunces. Mermaid 10 via CDN on the pipeline page.</small></div>
     </div>
   </div>
   <div class="arch-link">HTML · CSS · JavaScript (Jinja templates)</div>
@@ -48,13 +49,13 @@
   <div class="card arch-layer"><b>Frontend</b>
     <div class="arch-items">
       <div class="arch-item live">Landing page<small>Live stats, open programs, stage tabs, FAQ</small></div>
-      <div class="arch-item live">Scholarship listing and details<small>Search, status filters, slot monitor</small></div>
-      <div class="arch-item live">Login and registration</div>
+      <div class="arch-item live">Scholarship listing and details<small>Region, province, city or municipality, funding, availability and search</small></div>
+      <div class="arch-item live">Login and registration<small>Privacy Notice, Terms of Use, email confirmation and resend</small></div>
       <div class="arch-item live">Application form<small>Validation, image drop zones with preview</small></div>
       <div class="arch-item live">Applicant dashboard<small>Status timeline, documents, score breakdown</small></div>
       <div class="arch-item live">Notifications</div>
       <div class="arch-item live">Rankings and decisions<small>Per-program ranking, documents viewer, CSV export</small></div>
-      <div class="arch-item live">Manage scholarships<small>Create, edit, close, delete programs</small></div>
+      <div class="arch-item live">Manage scholarships<small>Funding type, coverage, rules and lifecycle</small></div>
       <div class="arch-item live">Pipeline, audit trail, architecture, compare</div>
     </div>
   </div>
@@ -62,63 +63,76 @@
 
   <div class="card arch-layer"><b>Backend (Flask 3, Python 3.11+)</b>
     <div class="arch-items">
-      <div class="arch-item live">routes/auth_routes.py<small>Register, login, logout, session</small></div>
-      <div class="arch-item live">routes/scholarship_routes.py<small>Program CRUD, public listing, stats</small></div>
+      <div class="arch-item live">routes/auth_routes.py<small>Agreement, registration, sign-in, verification and resend</small></div>
+      <div class="arch-item live">routes/scholarship_routes.py<small>Program management, coverage and funding filters, stats</small></div>
       <div class="arch-item live">routes/application_routes.py<small>Applications, rankings, CSV export, PSGC</small></div>
       <div class="arch-item live">routes/document_routes.py<small>Upload, list, view, delete images</small></div>
-      <div class="arch-item live">routes/evaluation_routes.py<small>Decisions with slot limits, notifications, audit log</small></div>
+      <div class="arch-item live">routes/evaluation_routes.py<small>One current public award, slot limits, notices and audit log</small></div>
       <div class="arch-item live">routes/pipeline_routes.py<small>Run pipeline, last run status</small></div>
-      <div class="arch-item live">services/<small>psgc.py, documents.py, email.py</small></div>
+      <div class="arch-item live">services/<small>psgc.py, documents.py, verification.py, email.py</small></div>
       <div class="arch-item live">models/<small>Applicant, Scholarship, criteria classes, tracking status</small></div>
       <div class="arch-item live">pipeline/<small>Acquire, Validate, Clean, Process, Store stages</small></div>
     </div>
   </div>
   <div class="arch-link">SQL with ? placeholders · file storage for images</div>
 
-  <div class="card arch-layer"><b>Data</b>
+  <div class="card arch-layer"><b>Data · SQLite schema 7</b>
     <div class="arch-items">
-      <div class="arch-item live">users</div><div class="arch-item live">scholarships</div>
-      <div class="arch-item live">applications<small>unique per (scholarship, student no.)</small></div>
-      <div class="arch-item live">documents<small>image metadata; files in data/uploads</small></div>
-      <div class="arch-item live">evaluations</div><div class="arch-item live">notifications</div>
+      <div class="arch-item live">users<small>Policy version and timestamp, verification time, token hash, expiry and limits</small></div><div class="arch-item live">scholarships<small>coverage_code, funding and separate residency target</small></div>
+      <div class="arch-item live">applications<small>locality_code, saved names and uniqueness by program and student number</small></div>
+      <div class="arch-item live">documents<small>Image metadata in SQLite. Files in uploads/ beside the database</small></div>
+      <div class="arch-item live">evaluations<small>latest_decisions identifies current awards</small></div><div class="arch-item live">notifications<small>In-system notice, evaluation reference, email status and provider ID</small></div>
       <div class="arch-item live">audit_log</div><div class="arch-item live">pipeline_runs</div>
       <div class="arch-item live">latest_decisions (view)</div>
-      <div class="arch-item live">data/processed/last_run_report.csv</div>
+      <div class="arch-item live">processed/last_run_report.csv<small>Beside the database</small></div>
     </div>
   </div>
   <div class="arch-link">HTTPS · external API calls with timeouts</div>
 
   <div class="card arch-layer"><b>External APIs and payments</b>
     <div class="arch-items">
-      <div class="arch-item live">PSGC provinces API<small>Province list and check; 5 s timeout; cached 24 h</small></div>
-      <div class="arch-item simulated">Resend email API<small>Email copy of decisions; simulated when EMAIL_API_KEY is empty, live when set</small></div>
+      <div class="arch-item live">PSA PSGC publication<small>2026 Q3 workbook. The maintenance command checks the release hash and falls back to a pinned mirror.</small></div>
+      <div class="arch-item live">Resend email API<small>Verification and approval emails received in a controlled Gmail inbox during local testing</small></div>
+      <div class="arch-item simulated">Email simulation<small>Missing settings, test-mode mismatches and fictional scholar.test accounts make no send request.</small></div>
       <div class="arch-item planned">Payments<small>Not needed: the system collects no money</small></div>
     </div>
   </div>
 
-  <h2 style="margin-top:1.6rem">Build and deployment pipeline</h2>
+  <h2 style="margin-top:1.6rem">Proposed build and deployment path</h2>
   <div class="card">
     <div class="stage-flow">
-      <b class="live">Local development</b> → <b class="live">GitHub pull request</b> → <b class="live">Render build: pip install -r requirements.txt</b>
-      → <b class="live"><a href="https://cs05-scholarship-screening-ranking.onrender.com" target="_blank" rel="noopener noreferrer">Live URL</a></b>
+      <b class="live">Local development</b> → <b>Review and approved merge</b> → <b>Authorized Render build with pip install -r requirements.txt</b>
+      → <b><a href="https://cs05-scholarship-screening-ranking.onrender.com" target="_blank" rel="noopener noreferrer">Existing project URL</a></b>
     </div>
-    <p class="hint">Start command: <code>gunicorn wsgi:app</code>. Free plan: no permanent disk, so the database and uploaded images reset on restart and are seeded again.</p>
+    <p class="hint">This revision has been tested locally and awaits release approval. The configured start command is <code>gunicorn wsgi:app</code>. Free hosting can lose local records and images on restart. Automatic demo seeding runs only on an empty database.</p>
+  </div>
+
+  <h2 style="margin-top:1.6rem">Geographic directory</h2>
+  <div class="card">
+    <div class="stage-flow"><b>Reviewed PSA release</b> → <b>Validate codes, totals and SHA-256</b> → <b>Local JSON</b>
+      → <b>Flask memory cache</b> → <b>GET /api/psgc/directory</b> → <b>Three cascading selectors</b></div>
+    <p>As of 30 September 2026 the directory contains 18 regions, 82 provinces, 149 cities and 1,493 municipalities.
+      The browser caches it for 24 hours. The application keeps serving the bundled version during provider outages.
+      Maintainers must review future releases, validate the replacement directory and restart the app. The refresh command sends no applicant data.</p>
+    <p>The region leads to a province and then a city or municipality. Locations without a province link directly
+      to their region. A local search includes applicable wider coverage and nationwide awards.
+      The scoring target stays separate. The directory validates place identity, while staff review proof of residence.</p>
   </div>
 
   <h2 style="margin-top:1.6rem">Processing pipeline</h2>
   <div class="card">
     <div class="stage-flow"><b>Acquire</b> → <b>Validate</b> → <b>Clean</b> → <b>Process</b> → <b>Store</b> → <b>REST API</b> → <b>Dashboard</b></div>
-    <p class="hint">Bad rows and duplicates (same student number in the same program) are rejected with a reason. Online applications without
-      both required documents stay Pending. Each stage writes its input, output, rejects, status and time to <code>pipeline_runs</code>.</p>
+    <p class="hint">Bad rows and duplicates (same student number in the same program) are rejected with a reason. Online applications that meet the academic and income rules stay Pending until both required documents are present. Scoring uses GWA (50%), income (35%) and residency (15%). Optional essay scores are kept for reference only. Each stage writes its input, output, rejects, status and time to <code>pipeline_runs</code>.</p>
   </div>
 
   <h2 style="margin-top:1.6rem">Key runtime flows</h2>
   <div class="grid grid-2">
     <div class="card"><b>1. Applying for a scholarship</b>
       <ol>
-        <li>The applicant opens a program marked Available and clicks Apply.</li>
-        <li>The form loads provinces from <code>GET /api/psgc/provinces</code> (cached PSGC data).</li>
-        <li><code>POST /api/applications</code> checks the fields with <code>check_row</code> and that the program is still Available.</li>
+        <li>Registration records the agreement time and policy version. A single-use email link expires in 30 minutes. Confirmation checks and clears the stored digest and records the verification time.</li>
+        <li>The applicant filters available programs by coverage and funding and clicks Apply. Location filters have no effect on eligibility.</li>
+        <li>The form and coordinator editor reuse the full directory. The server checks each parent and stores a ten-digit code when the location is confirmed.</li>
+        <li><code>POST /api/applications</code> requires a verified account and checks the fields with <code>check_row</code> and that the program is still Available.</li>
         <li>Each image goes to <code>POST /api/applications/:id/documents</code>; the server reads its signature, size and type.</li>
         <li>The application is saved as Pending; the dashboard shows what is still missing.</li>
       </ol>
@@ -128,7 +142,7 @@
         <li>The coordinator runs the pipeline (optionally with a CSV).</li>
         <li>Rows are validated, cleaned, checked for documents and for the program's own GWA and income rules.</li>
         <li>Eligible applicants are scored and ranked inside each program; results are stored and logged.</li>
-        <li>The committee approves within the slots; when slots are full, approval is refused (409) and the applicant is waitlisted.</li>
+        <li>Committee approval locks the write transaction, checks slots and checks existing public awards by account or student number. A conflict returns 409. The committee can choose Waitlist.</li>
         <li>Each decision writes an evaluation and an audit record.</li>
       </ol>
     </div>
@@ -136,26 +150,38 @@
       <ol>
         <li>The coordinator clicks Notify on a decided application.</li>
         <li>An in-system notification is saved (duplicates of the same decision are skipped).</li>
-        <li>An email copy is sent through Resend, or simulated when no key is set; an email failure never blocks the notice.</li>
+        <li>The app requests an email copy for a verified address. A successful response with a message ID means provider acceptance. The in-system notice survives a failed send.</li>
         <li>The applicant sees the unread count in the sidebar and marks it as read.</li>
       </ol>
     </div>
     <div class="card"><b>4. Managing programs and slots</b>
       <ol>
         <li>The coordinator creates or edits a program on Manage scholarships.</li>
-        <li><code>validate_payload</code> checks title, slots, GWA, ceiling, deadline and state.</li>
+        <li><code>validate_payload</code> checks funding, PSGC hierarchy, title, slots, GWA, ceiling, deadline and state.</li>
         <li>The status is computed each time: Closed (closed or past deadline), Full Slots (approved ≥ slots) or Available.</li>
         <li>A program with applications can be closed but not deleted.</li>
       </ol>
     </div>
   </div>
 
-  <h2 style="margin-top:1.6rem">Not built yet</h2>
+  <h2 style="margin-top:1.6rem">Controlled email walkthrough</h2>
+  <div class="card">
+    <p><strong>16 December 2026 · Team-confirmed local test.</strong> Gmail received the verification message.
+      After confirmation the applicant could submit fictional documents. The pipeline ran, the committee approved the
+      application and the coordinator sent the result. Gmail received the approval email. The team also confirmed
+      the in-system notice and duplicate prevention.</p>
+    <p>Automated tests mock Resend. Inbox receipt was checked manually for one authorized recipient.
+      The app records provider acceptance and has no delivery webhook.</p>
+  </div>
+
+  <h2 style="margin-top:1.6rem">Limitations and configuration</h2>
   <div class="card">
     <ul>
-      <li>Live email needs a Resend API key in <code>EMAIL_API_KEY</code>; without it, emails are simulated.</li>
+      <li>Set <code>EMAIL_API_KEY</code>, <code>EMAIL_FROM</code> and <code>APP_BASE_URL</code> for Resend. To reach other applicants, disable test mode and configure a verified sending domain and public HTTPS origin.</li>
+      <li>Local testing only. With <code>EMAIL_TEST_MODE=true</code>, the app requires <code>onboarding@resend.dev</code>, a loopback URL and an exact match to the single <code>EMAIL_TEST_RECIPIENT</code>. Other recipients stay simulated.</li>
+      <li>The public award rule covers only this database. Draft policies, retention and privacy contact need institutional confirmation.</li>
       <li>Payments are not part of this case study.</li>
-      <li>Uploaded images are kept on the server disk; on Render's free plan they reset with the database (a cloud bucket is planned).</li>
+      <li>Render free storage is temporary. Provide persistent storage and tested backups for the database, uploaded images and reports before using real records.</li>
     </ul>
   </div>
 </div>

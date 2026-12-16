@@ -53,6 +53,15 @@
       <a class="btn btn-ghost btn-sm" href="/">{{ icon('home') }} <span class="hide-sm">Home</span></a>
     </header>
     <main id="main" class="app-content">
+      {% if role == 'applicant' %}
+      <section id="verify-panel" class="card" aria-labelledby="verify-heading" hidden>
+        <h2 id="verify-heading">Verify your email to apply</h2>
+        <p>Check the inbox for {{ user.email }}. Open the newest link, confirm your email and refresh this page.
+          You can still view previous applications. Requesting a link replaces any earlier link.</p>
+        <button id="resend-link" type="button" class="btn-outline btn-sm">Resend verification link</button>
+        <div id="verify-note" role="status"></div>
+      </section>
+      {% endif %}
       {% block content %}{% endblock %}
     </main>
     <footer class="app-footer">ELEC4 Python Case Study &middot; Scholarship Management &amp; Ranking System &middot; sample data only</footer>

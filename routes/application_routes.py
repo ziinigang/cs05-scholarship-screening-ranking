@@ -14,37 +14,41 @@ from routes.common import (APPLICATION_SELECT, STAFF, audit, decorate,
                            delete_application_files, load_scholarship, owned_or_staff,
                            score_breakdown)
 from routes.util import error
+from services import psgc
 from services.psgc import get_provinces
 
 bp = Blueprint("applications", __name__)
 
 
-def _clean_fields(body):
+def _clean_fields(body, existing=None):
     """Validate an applicant's form. Returns (fields tuple, scholarship_id, None) or an error."""
     if not isinstance(body, dict):
         return None, None, error("Request body must be JSON", 400)
 
     try:
+        if (existing and not existing["locality_code"] and body.get("keep_location") is True
+                and not any(body.get(k) for k in ("region_code", "province_code", "locality_code",
+                                                  "province", "municipality"))):
+            body = dict(body, province=existing["province"], municipality=existing["municipality"])
+        else:
+            directory = psgc.get_directory()
+            town = directory.selection(body)
+            if not town or town["kind"] not in ("city", "municipality"):
+                raise psgc.LocationError("Choose your city or municipality.")
+            province, name = directory.labels(town)
+            body = dict(body, province=province, municipality=name, locality_code=town["code"])
         row = check_row(body)
-    except PipelineError as exc:
+    except (PipelineError, psgc.LocationError) as exc:
         return None, None, error(str(exc), 400)
-
-    province = row["province"].strip().title()
-
-    try:
-        known = {p.lower() for p in get_provinces()}
-        if province.lower() not in known:
-            return None, None, error(f"Unknown province: {province}", 400)
-    except PSGCServiceError:
-        pass        # the PSGC API is down: accept the typed province instead of blocking
 
     fields = (
         row["student_no"].strip(),
         " ".join(row["name"].split()).title(),
         row["gwa"],
         row["income"],
-        province,
-        row["municipality"].strip().title(),
+        row["province"],
+        row["municipality"],
+        row.get("locality_code") or None,
         row["essay_score"],
     )
     return fields, row["scholarship_id"], None
@@ -55,6 +59,21 @@ def _with_breakdown(conn, row):
     program, _ = load_scholarship(conn, row["scholarship_id"])
     data["score_breakdown"] = score_breakdown(row, program)
     return data
+
+
+@bp.get("/api/psgc/directory")
+def geographic_directory():
+    """The same public hierarchy backs browsing, management and application forms."""
+    try:
+        directory = psgc.get_directory()
+    except PSGCServiceError as exc:
+        return error(str(exc), 503)
+    response = jsonify(release=psgc.RELEASE, as_of=psgc.AS_OF, published=psgc.PUBLISHED,
+                       source=psgc.SOURCE, counts=psgc.COUNTS, places=directory.places)
+    response.cache_control.public = True
+    response.cache_control.max_age = 86400
+    response.add_etag()
+    return response.make_conditional(request)
 
 
 @bp.get("/api/psgc/provinces")
@@ -131,6 +150,14 @@ def my_application():
 @bp.post("/api/applications")
 @roles("applicant")
 def create_application():
+    user_id = session["user"]["id"]
+    conn = open_db()
+    verified = conn.execute("SELECT 1 FROM users WHERE id=? AND role='applicant'"
+                            " AND email_verified_at IS NOT NULL", (user_id,)).fetchone()
+    conn.close()
+    if not verified:
+        return error("Verify your email before submitting a new application. "
+                     "Request a link from My applications.", 403)
     fields, scholarship_id, problem = _clean_fields(request.get_json(silent=True))
     if problem:
         return problem
@@ -149,7 +176,6 @@ def create_application():
         return error(f"{program.title} is {status.lower()} and is not accepting "
                      "applications", 409)
 
-    user_id = session["user"]["id"]
     if conn.execute("SELECT 1 FROM applications WHERE user_id = ? AND scholarship_id = ?",
                     (user_id, scholarship_id)).fetchone():
         conn.close()
@@ -158,8 +184,8 @@ def create_application():
     try:
         cur = conn.execute(
             "INSERT INTO applications (student_no, name, gwa, income, province, municipality,"
-            " essay_score, status, user_id, scholarship_id)"
-            " VALUES (?,?,?,?,?,?,?, 'pending', ?, ?)",
+            " locality_code, essay_score, status, user_id, scholarship_id)"
+            " VALUES (?,?,?,?,?,?,?,?, 'pending', ?, ?)",
             fields + (user_id, scholarship_id))
         conn.commit()
     except sqlite3.IntegrityError:
@@ -187,7 +213,7 @@ def update_application(app_id):
         conn.close()
         return error("Only pending applications can be edited", 409)
 
-    fields, _, problem = _clean_fields(request.get_json(silent=True))
+    fields, _, problem = _clean_fields(request.get_json(silent=True), existing=row)
 
     if problem:
         conn.close()
@@ -196,7 +222,7 @@ def update_application(app_id):
     try:
         conn.execute(
             "UPDATE applications SET student_no=?, name=?, gwa=?, income=?, province=?,"
-            " municipality=?, essay_score=? WHERE id = ?",
+            " municipality=?, locality_code=?, essay_score=? WHERE id = ?",
             fields + (app_id,))
         conn.commit()
     except sqlite3.IntegrityError:
@@ -218,8 +244,11 @@ def delete_application(app_id):
         conn.close()
         return problem
 
+    if session["user"]["role"] == "applicant" and row["status"] != "pending":
+        conn.close()
+        return error("Only pending applications can be withdrawn", 409)
     delete_application_files(conn, app_id)
-    for table in ("documents", "evaluations", "notifications"):   # fixed names, not user input
+    for table in ("documents", "notifications", "evaluations"):   # fixed names, not user input
         conn.execute(f"DELETE FROM {table} WHERE application_id = ?", (app_id,))
     conn.execute("DELETE FROM applications WHERE id = ?", (app_id,))
     audit(conn, "delete_application", f"application {app_id}")

@@ -11,7 +11,7 @@ class EngineeredFormTest(FormChecks, unittest.TestCase):
         login(self.client, "applicant01@scholar.test")
 
     def tearDown(self):
-        self.patcher.stop()
+        self.patcher.close()
         self.tmp.cleanup()
 
     def get_html(self):

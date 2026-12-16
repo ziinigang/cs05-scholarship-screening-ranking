@@ -1,7 +1,8 @@
 """Seed script: python -m scripts.seed
 Creates 20+ users per role, 20 scholarship programs, a sample CSV (with a few bad rows on purpose
 so the pipeline's rejects can be shown), applications linked to applicant accounts, uploaded
-document images, committee decisions that respect slots, and notifications. Safe to run again."""
+document images, committee decisions that respect slots, and notifications.
+The explicit CLI resets demo data. Application startup only seeds an empty database."""
 import csv
 import os
 import random
@@ -12,16 +13,17 @@ from datetime import date, timedelta
 from werkzeug.security import generate_password_hash
 
 import config
-from db import get_connection, init_db
+from db import TABLES, get_connection, init_db
 from pipeline.run import run_pipeline
+from services.psgc import get_directory
 
 FIRST = ["Maria", "Juan", "Angelica", "Mark", "Jasmine", "Carlo", "Bianca", "Rafael", "Nicole",
          "Paolo", "Kristine", "Joshua", "Trisha", "Miguel", "Camille", "Gabriel", "Hannah",
          "Dennis", "Alyssa", "Ramon"]
 LAST = ["Santos", "Reyes", "Cruz", "Bautista", "Ocampo", "Garcia", "Mendoza", "Torres",
         "Flores", "Villanueva", "Ramos", "Aquino", "Castillo", "Navarro", "Domingo"]
-PLACES = [("Pangasinan", "Lingayen"), ("Pangasinan", "Dagupan City"), ("Pangasinan", "Binmaley"),
-          ("Pangasinan", "Calasiao"), ("Pangasinan", "Urdaneta City"), ("La Union", "San Fernando"),
+PLACES = [("Pangasinan", "Lingayen"), ("Pangasinan", "Mangaldan"), ("Pangasinan", "Binmaley"),
+          ("Pangasinan", "Calasiao"), ("Pangasinan", "Urdaneta City"), ("La Union", "San Fernando City"),
           ("Tarlac", "Tarlac City"), ("Nueva Ecija", "Cabanatuan City")]
 SPONSORS = ["Provincial Government", "Alumni Association", "Rural Bank Foundation",
             "Cooperative Federation", "Private Donor Fund"]
@@ -130,6 +132,10 @@ def _add_users(conn, rng):
                 "INSERT INTO users (name, email, role, password_hash) VALUES (?,?,?,?)",
                 (name, f"{role}{i:02d}@scholar.test", role, pw_hash))
             users.setdefault(role, []).append((cur.lastrowid, name))
+            # Only these new, fictional sample applicants can apply without a real inbox.
+            if role == "applicant":
+                conn.execute("UPDATE users SET email_verified_at=CURRENT_TIMESTAMP WHERE id=?",
+                             (cur.lastrowid,))
     return users
 
 
@@ -145,11 +151,21 @@ def _add_scholarships(conn, rng, coordinator_id):
             status = "closed" if number in CLOSED_PROGRAMS else "open"
             slots = 12 if number == 1 else rng.randint(3, 15)
             title = f"{sponsor} {kind} Scholarship"
+            # Fictional browsing examples independent of the residency scoring target.
+            coverage, province, town = {
+                "Merit": ("province", "Pangasinan", ""),
+                "Need-Based": ("nationwide", "", ""),
+                "Leadership": ("municipality", "Pangasinan", "Lingayen"),
+                "STEM": ("province", "La Union", ""),
+            }[kind]
             conn.execute(
                 "INSERT INTO scholarships (title, sponsor, description, slots, max_gwa,"
-                " income_ceiling, target_province, deadline, status) VALUES (?,?,?,?,?,?,?,?,?)",
+                " income_ceiling, target_province, deadline, status, coverage, coverage_province,"
+                " coverage_municipality, funding_type, coverage_code) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (title, sponsor, f"{blurb} Funded by the {sponsor}.", slots, max_gwa, ceiling,
-                 "Pangasinan", deadline.isoformat(), status))
+                 "Pangasinan", deadline.isoformat(), status, coverage, province, town,
+                 "public" if sponsor == "Provincial Government" else "private",
+                 get_directory().legacy_code(province, town)))
             conn.execute("INSERT INTO audit_log (user_id, action, detail) VALUES (?,?,?)",
                          (coordinator_id, "scholarship_created", f"scholarship {number}: {title}"))
 
@@ -254,7 +270,7 @@ def _notify(conn, row, decision, coordinator_id, is_read):
                   f"Application {row['id']}: notified applicant of {decision}"))
 
 
-def seed(db_path=None, csv_path=None):
+def seed(db_path=None, csv_path=None, *, only_if_empty=False):
     db_path = db_path or config.DB_PATH
     csv_path = csv_path or config.RAW_CSV
     upload_dir = os.path.join(os.path.dirname(os.path.abspath(db_path)), "uploads")
@@ -262,7 +278,14 @@ def seed(db_path=None, csv_path=None):
 
     conn = get_connection(db_path)
     init_db(conn)
-    _reset(conn, upload_dir)
+    if only_if_empty:
+        # Recheck after taking the writer lock, including databases with CSV rows but no users.
+        conn.execute("BEGIN IMMEDIATE")
+        if any(conn.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone() for table in TABLES):
+            conn.close()
+            return
+    else:
+        _reset(conn, upload_dir)
     users = _add_users(conn, rng)
     coordinator_id = users["coordinator"][0][0]
     _add_scholarships(conn, rng, coordinator_id)

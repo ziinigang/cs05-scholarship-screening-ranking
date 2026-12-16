@@ -1,0 +1,11 @@
+{% macro geography(prefix='', browse=false) %}
+  {% for key, label in [('region', 'Region'), ('province', 'Province'), ('municipality', 'City or municipality')] %}
+  <div class="geo-field" {% if prefix %}hidden{% endif %}>
+    <label for="{{ prefix }}{{ key }}"{% if not browse %} class="req"{% endif %}>{{ label }}</label>
+    <select id="{{ prefix }}{{ key }}" name="{{ prefix }}{{ key }}" disabled
+            aria-describedby="{{ prefix }}geo-note">
+      <option value="">{{ 'Loading locations…' if key == 'region' else 'Choose a region first' }}</option>
+    </select>
+  </div>
+  {% endfor %}
+{% endmacro %}

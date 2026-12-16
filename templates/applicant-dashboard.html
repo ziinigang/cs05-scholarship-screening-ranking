@@ -184,6 +184,7 @@ function appCard(a) {
 
   title.append(
     h,
+    fundingBadge(a),
     el(
       'span',
       'Student no. ' + a.student_no + ' · submitted ' + formatDate(a.submitted_at),

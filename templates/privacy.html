@@ -1,0 +1,42 @@
+{% extends "base_public.html" %}
+{% block title %}Privacy Notice{% endblock %}
+{% block content %}
+<article class="page policy">
+  <span class="eyebrow">Draft · {{ POLICY_VERSION }}</span>
+  <h1>Privacy Notice</h1>
+  <p>This academic demonstration uses fictional scholarship records. The institution must review
+    this notice and confirm its policies before collecting real applications. Do not upload real documents here.</p>
+  <h2>What we collect</h2>
+  <p>We store your name, email address, password hash, agreement version and time, email verification
+    information, student number, grades, annual family income and residence (region, province
+    where applicable, city or municipality and its geographic code).
+    You may also provide an optional essay score. Your supporting images may contain sensitive
+    education, residence and financial information.</p>
+  <h2>How we use your information</h2>
+  <p>We use your details to manage your account, check requirements, identify duplicate public awards,
+    rank applications and send decisions. Staff review grade and residency evidence. Income evidence
+    is optional. Screening uses grades (50%), income (35%) and residency (15%). The committee decides
+    awards. The system records reviews, decisions, notifications and administrative actions.</p>
+  <h2>Access and sharing</h2>
+  <p>You can view your own applications. Authorized coordinators and committee members can review
+    submissions and documents and export rankings. Hosting providers process stored data.
+    When enabled, Resend processes the destination address and verification or decision message.
+    Our local geographic directory lets you select a location without sharing applicant data with a geographic provider.</p>
+  <h2>Storage and retention</h2>
+  <p>Account and application records are kept in SQLite. Uploaded images and generated reports
+    are stored on the server. The app uses password hashing, sessions and access checks.
+    Demonstration hosting can lose files after a restart. That is not a records disposal policy.</p>
+  <p>The institution must confirm retention periods, the lawful basis for processing sensitive data,
+    and secure deletion procedures for records, exports and backups before operational use.</p>
+  <h2>Your rights and contact</h2>
+  <p>Under the <a href="https://privacy.gov.ph/data-privacy-act/">Data Privacy Act of 2012 (RA 10173)</a>,
+    you may request information, access or correction, and where applicable object to processing,
+    request blocking, erasure or portability, or file a complaint with the National Privacy Commission.
+    You can also ask for an explanation of your screening result.</p>
+  <p>{% if PRIVACY_CONTACT %}For privacy questions and rights requests, contact {{ PRIVACY_CONTACT }}.
+    {% else %}The system owner must supply the responsible institution's name and its authorized
+    privacy office or data protection officer's contact details. No official contact has been confirmed.
+    {% endif %}</p>
+  <p><a href="/terms">Terms of Use</a> · <a href="/register">Registration</a></p>
+</article>
+{% endblock %}

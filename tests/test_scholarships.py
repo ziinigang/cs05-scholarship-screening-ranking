@@ -7,7 +7,7 @@ from models.scholarship import AVAILABLE, CLOSED, FULL, Scholarship, validate_pa
 from pipeline.exceptions import ScholarshipError
 from tests.helpers import login, make_client
 
-NEW = {"title": "Barangay Youth STEM Grant", "sponsor": "Lingayen LGU", "slots": 5,
+NEW = {"title": "Barangay Youth STEM Grant", "sponsor": "Lingayen LGU", "slots": 5, "funding_type": "public",
        "max_gwa": 2.0, "income_ceiling": 200000, "deadline": "2099-01-31",
        "description": "For STEM freshmen.", "state": "open"}
 
@@ -65,7 +65,7 @@ class TestScholarshipAPI(unittest.TestCase):
         self.client, self.tmp, self.patcher = make_client()
 
     def tearDown(self):
-        self.patcher.stop()
+        self.patcher.close()
         self.tmp.cleanup()
 
     def test_public_list_shows_all_three_statuses(self):
@@ -140,7 +140,7 @@ class TestApplyToScholarships(unittest.TestCase):
         self.programs = self.client.get("/api/scholarships").get_json()["scholarships"]
 
     def tearDown(self):
-        self.patcher.stop()
+        self.patcher.close()
         self.tmp.cleanup()
 
     def first(self, status):

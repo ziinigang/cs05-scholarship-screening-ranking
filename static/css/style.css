@@ -261,6 +261,11 @@ input:focus, select:focus, textarea:focus {
 input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--bad); }
 input:disabled, select:disabled, textarea:disabled { opacity: .65; cursor: not-allowed; background: var(--surface-2); }
 .field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0 1.1rem; }
+.agreement { display: flex; align-items: flex-start; gap: .7rem; cursor: pointer; }
+.agreement input { width: 1.25rem; min-height: 1.25rem; flex: none; accent-color: var(--forest); }
+.page.policy { max-width: 48rem; margin-inline: auto; line-height: 1.65; overflow-wrap: anywhere; }
+#verify-panel { overflow-wrap: anywhere; margin-bottom: 1.25rem; }
+.policy h2 { margin-top: 1.5rem; }
 .form-actions { display: flex; gap: .7rem; flex-wrap: wrap; margin-top: 1.4rem; align-items: center; }
 .input-icon { position: relative; }
 .input-icon .icon { position: absolute; left: .85rem; top: 50%; transform: translateY(-50%); color: var(--muted); }
@@ -516,6 +521,14 @@ dialog::backdrop { background: rgba(5, 20, 10, .55); backdrop-filter: blur(2px);
 
 .filters { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; margin-bottom: 1.4rem; }
 .filters .input-icon { flex: 1 1 260px; }
+.browse-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: .8rem; align-items: end; }
+.browse-options > div { min-width: 0; }
+.browse-options label { margin-top: 0; }
+.browse-options button { min-height: 46px; justify-self: start; }
+.geo-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr)); gap: .7rem; }
+.geo-field, .geo-field select { min-width: 0; max-width: 100%; }
+.geo-field select { text-overflow: ellipsis; }
+.geo-fields + .hint:empty { display: none; }
 .chip-group { display: flex; gap: .35rem; flex-wrap: wrap; }
 .chip { --btn-bg: var(--surface); --btn-ink: var(--ink-2); --btn-line: var(--line-strong); min-height: 38px; font-size: .86rem; }
 .chip[aria-pressed="true"] { --btn-bg: var(--g-800); --btn-ink: #fff; --btn-line: var(--g-800); }

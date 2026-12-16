@@ -1,5 +1,6 @@
 """Flask app factory. Run: flask --app app run --debug"""
 import os
+import tempfile
 
 from dotenv import load_dotenv
 
@@ -9,6 +10,7 @@ load_dotenv()
 from flask import Flask, jsonify, render_template, request  # noqa: E402
 
 import config  # noqa: E402
+from pipeline.exceptions import PSGCServiceError  # noqa: E402
 from db import get_connection, init_db  # noqa: E402
 
 
@@ -28,12 +30,15 @@ def create_app(db_path=None, auto_seed=True):
     empty = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
     conn.close()
 
-    if auto_seed and empty:  # Render's free plan has no permanent disk
+    if auto_seed and empty:
         from scripts.seed import seed
-        seed(app.config["DB_PATH"])
+        with tempfile.TemporaryDirectory() as tmp:
+            seed(app.config["DB_PATH"], os.path.join(tmp, "sample.csv"), only_if_empty=True)
 
     # Values the templates read (document checklist) come from config, not copied into HTML.
-    app.jinja_env.globals.update(DOCUMENT_TYPES=config.DOCUMENT_TYPES,
+    app.jinja_env.globals.update(POLICY_VERSION=config.POLICY_VERSION,
+                                 PRIVACY_CONTACT=os.environ.get("PRIVACY_CONTACT", "").strip(),
+                                 DOCUMENT_TYPES=config.DOCUMENT_TYPES,
                                  REQUIRED_DOCUMENTS=config.REQUIRED_DOCUMENTS)
 
     from routes import (
@@ -60,6 +65,10 @@ def create_app(db_path=None, auto_seed=True):
     @app.get("/api/health")
     def health():
         return jsonify({"status": "ok"})
+
+    @app.errorhandler(PSGCServiceError)
+    def geography_unavailable(exc):
+        return jsonify({"error": str(exc)}), 503
 
     @app.errorhandler(404)
     def not_found(_):

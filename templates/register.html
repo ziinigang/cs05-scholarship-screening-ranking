@@ -17,8 +17,8 @@
 
   <section class="auth-main">
     <div class="auth-card">
-      <h1>Create your account</h1>
-      <p class="muted">Already registered? <a href="/login" id="to-login">Log in</a>.</p>
+      <h1 id="account-title" tabindex="-1">Create your account</h1>
+      <p class="muted" id="login-prompt">Already registered? <a href="/login" id="to-login">Log in</a>.</p>
 
       <form id="f" novalidate>
         <label class="req" for="name">Full name</label>
@@ -31,6 +31,13 @@
         <input id="password" type="password" autocomplete="new-password" required aria-describedby="pw-hint">
         <p class="hint" id="pw-hint">At least 8 characters.</p>
 
+        <p class="hint">Review the <a href="/privacy" target="_blank" rel="noopener">Privacy Notice</a>
+          and <a href="/terms" target="_blank" rel="noopener">Terms of Use</a> (open in new tabs).
+          These drafts await institutional review. Use fictional application data only.</p>
+        <label class="agreement" for="agreement">
+          <input type="checkbox" id="agreement" required aria-describedby="msg">
+          <span>I have read and understood the Privacy Notice and agree to the Terms of Use.</span>
+        </label>
         <div id="msg" role="alert"></div>
         <button id="go" type="submit" class="btn-block">Create account {{ icon('arrow') }}</button>
       </form>
@@ -47,11 +54,12 @@ const go = document.getElementById('go');
 const nameInput = document.getElementById('name');
 const emailInput = document.getElementById('email');
 const passwordInput = document.getElementById('password');
+const agreement = document.getElementById('agreement');
 const next = safeNext(new URLSearchParams(location.search).get('next'));
 if (next) document.getElementById('to-login').href = '/login?next=' + encodeURIComponent(next);
 
 function fail(text, input) {
-  [nameInput, emailInput, passwordInput].forEach(i => i.setAttribute('aria-invalid', i === input));
+  [nameInput, emailInput, passwordInput, agreement].forEach(i => i.setAttribute('aria-invalid', i === input));
   show(msg, text, 'error');
   input.focus();
 }
@@ -66,14 +74,24 @@ f.addEventListener('submit', async (e) => {
   if (name.length < 2) return fail('Please enter your full name (at least 2 characters).', nameInput);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('Please enter a valid email address.', emailInput);
   if (password.length < 8) return fail('Password must be at least 8 characters.', passwordInput);
+  if (!agreement.checked) return fail('Acknowledge the Privacy Notice and agree to the Terms of Use.', agreement);
 
   go.disabled = true;
   go.textContent = 'Creating account...';
   try {
-    const user = await api('/api/auth/register', { method: 'POST', body: { name, email, password } });
-    next ? (location.href = next) : goHome(user);
+    const user = await api('/api/auth/register', { method: 'POST', body: {
+      name, email, password, policy_accepted: agreement.checked, policy_version: {{ POLICY_VERSION|tojson }}
+    } });
+    const title = document.getElementById('account-title');
+    title.textContent = 'Account created';
+    document.getElementById('login-prompt').hidden = true;
+    const link = el('a', next ? 'Continue' : 'Open My applications', 'btn');
+    link.href = next || '/applicant-dashboard';
+    f.replaceWith(msg, el('p', 'Verify your email before applying. You can request another link from My applications.'), link);
+    showVerificationStatus(msg, user.verification.mode);
+    title.focus();
   } catch (err) {
-    fail(err.message || 'Registration failed. Please try again.', err.status === 409 ? emailInput : nameInput);
+    fail(err.message || 'Registration failed. Please try again.', /email/i.test(err.message) ? emailInput : nameInput);
     go.disabled = false;
     go.textContent = 'Create account';
   }

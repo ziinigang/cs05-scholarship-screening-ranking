@@ -3,6 +3,7 @@ import os
 import struct
 import tempfile
 import zlib
+from contextlib import ExitStack
 from unittest.mock import patch
 
 from app import create_app
@@ -11,11 +12,12 @@ PASSWORD = "Test@1234"
 
 
 def make_client():
-    """Fresh seeded app on a temporary database. Province API is mocked (never the internet)."""
+    """Fresh seeded app on a temporary database with offline PSGC and email disabled."""
     tmp = tempfile.TemporaryDirectory()
-    patcher = patch("routes.application_routes.get_provinces",
-                    return_value=["Pangasinan", "La Union", "Tarlac"])
-    patcher.start()
+    patcher = ExitStack()
+    patcher.enter_context(patch.dict(os.environ, {"EMAIL_API_KEY": "", "EMAIL_FROM": "",
+                                                 "EMAIL_TEST_MODE": "false", "EMAIL_TEST_RECIPIENT": "",
+                                                 "APP_BASE_URL": ""}))
     app = create_app(os.path.join(tmp.name, "t.db"))
     return app.test_client(), tmp, patcher
 
@@ -40,8 +42,11 @@ def png_bytes(width=4, height=4):
 def upload(client, app_id, doc_type, data=None, filename="proof.png"):
     payload = {"doc_type": doc_type,
                "file": (io.BytesIO(png_bytes() if data is None else data), filename)}
-    return client.post(f"/api/applications/{app_id}/documents", data=payload,
-                       content_type="multipart/form-data")
+    result = client.post(f"/api/applications/{app_id}/documents", data=payload,
+                         content_type="multipart/form-data")
+    # Werkzeug can spool a large multipart request to a temporary file.
+    result.request.input_stream.close()
+    return result
 
 
 def upload_required(client, app_id):
