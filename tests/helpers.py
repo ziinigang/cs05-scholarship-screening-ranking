@@ -16,6 +16,7 @@ def make_client():
     tmp = tempfile.TemporaryDirectory()
     patcher = ExitStack()
     patcher.enter_context(patch.dict(os.environ, {"EMAIL_API_KEY": "", "EMAIL_FROM": "",
+                                                 "EMAIL_TEST_MODE": "false", "EMAIL_TEST_RECIPIENT": "",
                                                  "APP_BASE_URL": ""}))
     app = create_app(os.path.join(tmp.name, "t.db"))
     return app.test_client(), tmp, patcher

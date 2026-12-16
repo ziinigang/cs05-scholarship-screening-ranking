@@ -89,7 +89,7 @@ A link lasts 30 minutes. Resend is restricted to the signed-in applicant's own a
 
 | Outcome | Meaning and follow-up |
 |---|---|
-| `simulated` | No email was sent. Check the key, authorized sender, canonical origin and whether the address is a fictional `@scholar.test` account. |
+| `simulated` | No request went to Resend. Check the key, sender, app origin and recipient. In test mode, check all three local restrictions below. Fictional `@scholar.test` accounts always simulate. |
 | `unverified` | The decision is in the system. The address has not been confirmed, so the email copy was skipped. |
 | `pending` or `unknown` | The attempt is in progress, the outcome was not recorded or the row predates tracking. Reconcile with the provider. |
 | `failed` | The app could not confirm acceptance. A timeout can leave the provider outcome uncertain. Check the provider before manual follow-up. |
@@ -102,7 +102,13 @@ A link lasts 30 minutes. Resend is restricted to the signed-in applicant's own a
 2. Request another link immediately. Expect a wait message and HTTP 429. After 60 seconds, try again. No raw link should appear in any app response.
 3. On a decided application for a fresh demo applicant, click Notify twice as coordinator. Confirm one in-system notice and a simulation message. Sign in as that applicant and mark it read. Use [the mocked verification tests](../tests/test_verification.py) to exercise confirmation, reuse, expiration, outages and concurrent clicks without contacting Resend.
 
-**Separate authorized live test, still outstanding**
+**Controlled local test with the Resend account mailbox**
+
+Follow the [PowerShell instructions](../README.md#controlled-local-email-testing) to use an isolated database. With `EMAIL_TEST_MODE=true`, both verification and decision mail require the sender `onboarding@resend.dev`, a loopback `APP_BASE_URL` and an exact case-insensitive match between the intended recipient and the single `EMAIL_TEST_RECIPIENT`. Use [the email associated with the Resend account](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain). The app never redirects a different applicant's mail. Test mode defaults to off, which blocks every `@resend.dev` sender.
+
+Automated tests mock Resend. For a manual test, confirm the address on the same computer, check the provider event and inspect the mailbox separately. Keep the production deployment on a verified sender with test mode disabled.
+
+**Separate authorized live test with a verified domain, still outstanding**
 
 1. Obtain approval, a controlled recipient and a sending address on a [verified Resend domain](https://resend.com/docs/dashboard/domains/introduction). Use an isolated environment without real applicant data. Set `EMAIL_API_KEY`, a bare `EMAIL_FROM` address and the correct HTTPS `APP_BASE_URL` through the environment. Loopback HTTP is allowed for same-machine testing. Disable link tracking and restart the test process. Never paste keys or links into reports.
 2. Register the controlled address. Check the provider request, delivery event and actual inbox, including spam. Wait for the cooldown, resend and verify that the older link fails. Confirm the newest link, refresh the dashboard and test a second use. For expiry use a separate controlled registration and wait at least 30 minutes.
@@ -128,7 +134,7 @@ Automatic demo setup checks all eight tables under a write lock. This protects C
 
 ## Verification record
 
-The results below include the original four revisions and the geographic follow-up. The initial baseline ran on an isolated copy of the starting revision. Subsequent checks used temporary SQLite databases and mock external calls. Focused runs overlap and should not be added to the full-suite total.
+The results below include the original four revisions, geographic integration and local email testing. The initial baseline ran on an isolated copy of the starting revision. Subsequent checks used temporary SQLite databases and mock external calls. Focused runs overlap and should not be added to the full-suite total.
 
 | Check | Passed | Failures / errors |
 |---|---:|---:|
@@ -140,7 +146,8 @@ The results below include the original four revisions and the geographic follow-
 | Migration, seed and full journey | 9 | 0 / 0 |
 | Upload cleanup and regression | 19 | 0 / 0 |
 | Original post-presentation discovery | 164 | 0 / 0 |
-| Revision 1.1 discovery | **176** | **0 / 0** |
+| Revision 1.1 discovery | 176 | 0 / 0 |
+| Full suite with controlled local email testing | **185** | **0 / 0** |
 
 The final run had zero skips and no temporary-file warnings. [Test names and final output](revision-test-results.txt) are included. The migration test constructed a populated v2 fixture and compared every original column across eight tables after repeated initialization. Both fresh and migrated schemas passed integrity and foreign-key checks. The real development and deployed databases were not migrated in this session.
 

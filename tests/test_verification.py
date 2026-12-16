@@ -22,6 +22,9 @@ VERIFY = "/api/auth/verify-email"
 RESEND = "/api/auth/resend-verification"
 MAIL = {"EMAIL_API_KEY": "mock", "EMAIL_FROM": "office@example.test",
         "APP_BASE_URL": "https://portal.example.test"}
+LOCAL_MAIL = {"EMAIL_API_KEY": "mock", "EMAIL_FROM": "onboarding@resend.dev",
+              "APP_BASE_URL": "http://127.0.0.1:5050", "EMAIL_TEST_MODE": "true",
+              "EMAIL_TEST_RECIPIENT": ACCOUNT["email"]}
 
 
 class TestVerification(unittest.TestCase):
@@ -69,6 +72,32 @@ class TestVerification(unittest.TestCase):
         self.assertEqual(self.client.post(VERIFY, json={"token": token}).status_code, 400)
         self.assertEqual(self.client.post(RESEND).status_code, 409)
         self.assertEqual(self.client.post("/api/applications", json=APP).status_code, 201)
+
+    @patch.dict(os.environ, LOCAL_MAIL)
+    def test_controlled_registration_confirmation_and_resend_limits(self):
+        result = self.client.post(REGISTER, json=ACCOUNT)
+        self.assertEqual(result.status_code, 201)
+        self.assertEqual(result.json["verification"], {"mode": "accepted"})
+        payload = self.post.call_args.kwargs["json"]
+        self.assertEqual(payload["to"], [ACCOUNT["email"]])
+        token = re.search(r'http://127\.0\.0\.1:5050/verify-email#([\w-]{43})"', payload["html"])[1]
+        self.assertNotIn(token, result.get_data(as_text=True) + str(result.headers))
+        self.assertNotIn(token, str(tuple(self.row())))
+        self.assertEqual(self.client.post(RESEND).status_code, 429)
+        self.assertEqual(self.post.call_count, 1)
+        self.assertEqual(self.client.post(VERIFY, json={"token": token}).status_code, 200)
+        self.assertEqual(self.client.post(VERIFY, json={"token": token}).status_code, 400)
+
+    def test_controlled_result_email_is_deduplicated_and_delivery_unconfirmed(self):
+        url = self.notice_target()
+        with patch.dict(os.environ, LOCAL_MAIL):
+            first = self.client.post(url)
+            self.assertEqual(first.json["email"], {"mode": "accepted"})
+            self.assertTrue(self.client.post(url).json["already_notified"])
+        self.assertEqual(self.post.call_count, 1)
+        payload = self.post.call_args.kwargs["json"]
+        self.assertEqual(payload["to"], [ACCOUNT["email"]])
+        self.assertIn("http://127.0.0.1:5050/applicant-dashboard", payload["html"])
 
     def test_invalid_addresses(self):
         for email in ("a@b", "a..b@x.test", "a@.x.test", "a@b-.test", "a,b@c.test", "a@b..test",

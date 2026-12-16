@@ -1036,7 +1036,8 @@ pre.mermaid { background: var(--surface); padding: 1rem; border: 1px solid var(-
   <h2 style="margin-top:1.6rem">Limitations and configuration</h2>
   <div class="card">
     <ul>
-      <li>Set <code>EMAIL_API_KEY</code>, <code>EMAIL_FROM</code> and <code>APP_BASE_URL</code> for Resend. Confirm delivery separately in Resend and a controlled inbox.</li>
+      <li>Set <code>EMAIL_API_KEY</code>, <code>EMAIL_FROM</code> and <code>APP_BASE_URL</code> for Resend. Use a verified domain in production. Confirm delivery separately in Resend and a controlled inbox.</li>
+      <li>Local testing only. With <code>EMAIL_TEST_MODE=true</code>, the app requires <code>onboarding@resend.dev</code>, a loopback URL and an exact match to the single <code>EMAIL_TEST_RECIPIENT</code>. Other recipients stay simulated.</li>
       <li>The public award rule covers only this database. Draft policies, retention and privacy contact need institutional confirmation.</li>
       <li>Payments are not part of this case study.</li>
       <li>Uploaded images are kept on the server disk; on Render's free plan they reset with the database (a cloud bucket is planned).</li>

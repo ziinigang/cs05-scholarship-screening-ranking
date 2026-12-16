@@ -85,7 +85,7 @@ A centralized Python/Flask system that manages **multiple scholarship programs**
 | Framework | Flask 3.1.3 (blueprints, Jinja templates, sessions) |
 | Database | SQLite (schema version 7, `PRAGMA user_version`) |
 | Frontend | HTML, CSS, vanilla JavaScript; Mermaid 10 from jsDelivr on the Pipeline page; Plus Jakarta Sans and Fraunces fonts, self-hosted in `static/fonts` (SIL Open Font License) |
-| Testing | `unittest` and `unittest.mock` (176 tests) |
+| Testing | `unittest` and `unittest.mock` (185 tests) |
 | Production server | Gunicorn 22.0.0 |
 | Hosting | Render free web service |
 
@@ -271,7 +271,7 @@ Funding is required on create and edit (`public` or `private`). Coverage is `uns
 | API | Link | Used for | Key | Failure handling |
 |---|---|---|---|---|
 | Philippine Standard Geographic Code | [PSA Q3 2026 release](https://psa.gov.ph/classification/psgc) | Geographic directory for browsing, management and applications | Public workbook | Verified JSON in the repository, loaded once per process, browser cache 24 hours. Refresh uses 5 s connect and 20 s read timeouts. |
-| Resend | https://resend.com/docs | Account confirmation and committee decisions | Key, verified sender and application origin in section 11 | 8 s timeout. Missing configuration simulates without sending. A provider ID records acceptance. Confirm delivery separately |
+| Resend | https://resend.com/docs | Account confirmation and committee decisions | Key, sender and application origin in section 11, including [local testing](#controlled-local-email-testing) | 8 s timeout. Missing configuration simulates without sending. A provider ID records acceptance. Confirm delivery separately |
 
 The [third-party GitLab API](https://psgc.gitlab.io/api/) serves June 2022 data and is excluded from the current directory. [PSA's documented API](https://psa.gov.ph/classifications-api/psgc) requires a token and its listed versions stop at Q2 2024. The local release uses the 30 September 2026 publication, released 12 October, with 18 regions, 82 provinces, 149 cities and 1,493 municipalities. The direct workbook URL returned 403 during verification. The [pinned mirror](https://github.com/rbillyjames0221/psgc-api/blob/983285a08dc9929c65f020dd59f632818cd91333/seed/PSGC-3Q-2026-Publication-Datafile.xlsx) supplied the workbook. No applicant details leave the application for geography.
 
@@ -299,7 +299,7 @@ Activate the virtual environment:
 pip install -r requirements.txt
 pip list                                   # confirm the installed modules (section 4)
 # For first-time setup only, copy .env.example to .env if .env does not exist
-python -m unittest discover -s tests -v    # all 176 tests must pass
+python -m unittest discover -s tests -v    # all 185 tests must pass
 python -m flask --app app run --port 5050
 ```
 
@@ -314,13 +314,39 @@ Optional: `python -m scripts.export_architecture` rewrites `docs/architecture.ht
 | `SECRET_KEY` | Signs the session cookie | `change-me` |
 | `DATABASE_PATH` | SQLite file; uploaded images go to an `uploads/` folder next to it | `data/app.db` |
 | `EMAIL_API_KEY` | Resend sending credential, kept server-side | *(blank)* |
-| `EMAIL_FROM` | Bare address on a domain authorized in Resend | *(blank)* |
-| `APP_BASE_URL` | Canonical HTTPS origin without a path. For the local command in section 10 use `http://127.0.0.1:5050` | `http://127.0.0.1:5000` |
+| `EMAIL_FROM` | Bare address on a domain authorized in Resend, or the local test sender below | *(blank)* |
+| `EMAIL_TEST_MODE` | Only `true` enables the local Resend test sender. Keep disabled in production. | `false` |
+| `EMAIL_TEST_RECIPIENT` | Single mailbox associated with the Resend account. Ignored when test mode is off. | *(blank)* |
+| `APP_BASE_URL` | Public HTTPS origin in production or the loopback origin matching the local server in section 10 | `http://127.0.0.1:5050` |
 | `PRIVACY_CONTACT` | Owner-confirmed privacy contact displayed in the draft | *(blank)* |
 
-Keep secrets out of Git, logs and screenshots. For an authorized test, [verify the sending domain in Resend](https://resend.com/docs/dashboard/domains/introduction) and set all three mail variables. Leave click tracking off for verification links. Missing configuration, the Resend sandbox sender or a fictional `@scholar.test` recipient gives `simulated`. No email is sent in this mode. A newly registered user needs a working inbox to apply. For an offline demonstration use the fresh sample applicants.
+Keep secrets out of Git, logs and screenshots. For production, [verify the sending domain in Resend](https://resend.com/docs/dashboard/domains/introduction), configure the key, sender and public HTTPS origin, and leave test mode off. All `@resend.dev` senders are blocked by default. Disable click tracking for verification links. Fictional `@scholar.test` recipients always simulate. Use the seeded applicants for offline demonstrations.
 
-A successful [send request](https://resend.com/docs/api-reference/emails/send-email) with a message ID means `accepted`. Check [Resend delivery events](https://resend.com/docs/webhooks/event-types) for acceptance by the receiving server and confirm actual receipt in the controlled inbox. The app does not consume delivery webhooks. See [mail testing and failure modes](docs/post-presentation-revisions.md#revision-4--email-verification-and-notices).
+### Controlled local email testing
+
+This opt-in mode can send real mail. [Resend restricts the test sender](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain) to the address associated with your Resend account. Both verification and decision emails require `onboarding@resend.dev`, a valid matching recipient and an HTTP or HTTPS loopback origin such as `http://127.0.0.1:5050`, `http://localhost:5050` or `http://[::1]:5050`. Use a bare origin without credentials, path, query or fragment. The app compares addresses case-insensitively and never forwards another applicant's mail to the test inbox. Missing settings, other senders and mismatches keep the message simulated.
+
+Stop any previous server on port 5050. Open a fresh PowerShell window in the project root with the key already configured in the environment or local `.env`. This session uses a fresh database in a new temporary directory.
+
+```powershell
+$env:EMAIL_TEST_MODE = 'true'
+$env:EMAIL_TEST_RECIPIENT = (Read-Host 'Email address associated with your Resend account').Trim()
+$env:EMAIL_FROM = 'onboarding@resend.dev'
+$env:APP_BASE_URL = 'http://127.0.0.1:5050'
+$demo = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())) -ErrorAction Stop
+$env:DATABASE_PATH = Join-Path $demo.FullName 'mail-test.db'
+.\.venv\Scripts\python.exe -m flask --app app --no-debug run --host 127.0.0.1 --port 5050 --no-reload --no-debugger
+```
+
+Register the same address at [local registration](http://127.0.0.1:5050/register) using fictional details. Open the newest link on this computer within 30 minutes and confirm it once. Wait 60 seconds between requests. The limit is five attempts per hour including registration. Stop Flask with Ctrl+C and close this PowerShell window to discard the overrides. The temporary database remains in the new directory.
+
+| Result | What to check |
+|---|---|
+| `simulated` | The app made no send request. Check the configuration and recipient. |
+| `accepted` | Resend returned a [successful response](https://resend.com/docs/api-reference/emails/send-email) with a message ID. Delivery is still unconfirmed. |
+| Confirmed delivery | Check for [`email.delivered`](https://resend.com/docs/webhooks/event-types) in Resend, which confirms receipt by the destination mail server. Check the inbox and spam folder separately. |
+
+The app does not consume delivery webhooks. See [mail testing and failure modes](docs/post-presentation-revisions.md#revision-4--email-verification-and-notices).
 
 ## 12. Database setup and sample data (D)
 
@@ -443,7 +469,7 @@ Password for all: `Test@1234` (test data only).
 python -m unittest discover -s tests -v
 ```
 
-**176 passed, 0 failures, 0 errors, 0 skipped** on Windows and Python 3.14.7. The [revision test record](docs/revision-test-results.txt) lists each case. The original [presentation output](docs/test-results.txt) and screenshot are historical. Tests use the real local directory and mock outbound requests. The separate live PSGC comparison is documented in [Revision 1.1](docs/psgc-integration.md).
+**185 passed, 0 failures, 0 errors, 0 skipped** on Windows and Python 3.14.7. The [revision test record](docs/revision-test-results.txt) lists each case. The original [presentation output](docs/test-results.txt) and screenshot are historical. Tests use the real local directory and mock outbound requests. The separate live PSGC comparison is documented in [Revision 1.1](docs/psgc-integration.md).
 
 | Test file | Covers |
 |---|---|
@@ -453,7 +479,7 @@ python -m unittest discover -s tests -v
 | `test_documents.py` | Image signature checks, size limit boundary, `DocumentError`, upload/replace/delete, privacy (other applicants get 404), staff view, missing documents keep an application Pending, locked after screening |
 | `test_status_and_slots.py` | The five tracking statuses, slot limit (409), waitlist, CSV export, applicant monitoring, email failure path, page guards and 404 pages |
 | `test_api.py`, `test_auth_applicant_api.py` | Auth, roles, applicant workflow, evaluations rules, notifications, pipeline endpoints |
-| `test_services.py` | Verified local directory, rejected refreshes, timeout, simulation and mocked mail responses |
+| `test_services.py` | Verified local directory, rejected refreshes, timeouts, loopback and recipient restrictions, production sender checks and mocked mail responses |
 | `test_geography.py` | Complete release, regions, independent cities, names, mismatches, CSV and residency, populated v6 upgrade |
 | `python -m tests.geography_browser` | Separate Chrome check for cascading filters, clearing, application and management at 390 and 1344 CSS pixels |
 | `test_db_seed.py` | 20+ users per role, 20+ rows per main table, hashed passwords, repeat seeding, unique constraint |
@@ -500,7 +526,7 @@ The unreviewed one-prompt version is kept in [`ai-slop/`](ai-slop/) (never deplo
 | Accessibility | Labels only; no live region | Labels, `role="alert"` messages, visible focus ring, keyboard-usable tabs and dialogs, light and dark mode |
 | Responsiveness | Single centered column | Grid layouts, off-canvas sidebar, tested at 390 px |
 | Performance | Nothing cached | Local PSGC directory cached by browsers for 24 h, indexes on applications, evaluations, notifications; self-hosted fonts |
-| Tests | None | 176 unittest cases; external calls mocked |
+| Tests | None | 185 unittest cases with external calls mocked |
 | Documentation | None | This README, architecture page, pipeline diagram |
 
 **Proof with tests.** `tests/form_checks.py` holds nine checks (labels, student number, municipality, image uploads for GWA and residency, live region, no `alert()`, annual income wording, server rejects GWA 9, server rejects an empty name). The same class runs against both versions:
@@ -538,7 +564,7 @@ How this system meets each item of *ELEC4 Python Case Study Project: Requirement
 |---|---|---|---|
 | 1.1 | Working deployed system, 20+ users per role, 20+ records per main table | Demo data checked locally. Revised deployment unverified | Section 14; seed counts in section 12 |
 | 1.2 / 3 | Local run: venv, `pip install`, `pip list`, tests, Flask server | ✅ | Section 10 |
-| 1.3 / 4 | `python -m unittest discover -s tests -v` passes | ✅ 176 tests | Section 13 |
+| 1.3 / 4 | `python -m unittest discover -s tests -v` passes | ✅ 185 tests | Section 13 |
 | 4 | Each stage: positive, negative and boundary tests | ✅ | `tests/test_pipeline.py` (`TestStageEdgeCases`) |
 | 4 | Class methods incl. inherited/overridden | ✅ | `test_models_criteria.py`, `test_scholarships.py`, `test_pipeline.py` |
 | 4 | `assertRaises` for every custom exception | ✅ | `AcquireError`, `MissingFieldError`, `InvalidGWAError`, `InvalidIncomeError`, `InvalidScoreError`, `InvalidScholarshipError`, `DuplicateApplicationError`, `ScholarshipError`, `DocumentError`, `PSGCServiceError`, `EmailServiceError` |

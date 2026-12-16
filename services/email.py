@@ -2,6 +2,7 @@
 import html
 import os
 import re
+from ipaddress import ip_address
 from urllib.parse import urlsplit
 
 import requests
@@ -23,18 +24,30 @@ def valid_address(address):
                 for label in labels))
 
 
-def _origin():
-    value = os.environ.get("APP_BASE_URL", "").strip().rstrip("/")
+def _is_loopback(host):
+    if host == "localhost":
+        return True
+    try:
+        return ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def _origin(*, loopback_only=False):
+    value = os.environ.get("APP_BASE_URL", "").strip().removesuffix("/")
+    # Require a bare origin. Never derive verification links from request headers.
+    if not re.fullmatch(r"https?://(?:[A-Za-z0-9.-]+|\[::1\])(?::[0-9]+)?", value,
+                        flags=re.ASCII | re.IGNORECASE):
+        return None
     try:
         parts = urlsplit(value)
-        if (not parts.hostname or parts.username is not None or parts.path or parts.query
-                or parts.fragment or not re.fullmatch(r"[a-zA-Z0-9.-]+(?::\d+)?", parts.netloc)
-                or parts.port == 0):
+        if not parts.hostname or parts.port == 0:
             return None
     except ValueError:
         return None
-    if parts.scheme == "https" or (parts.scheme == "http" and
-                                   parts.hostname in ("localhost", "127.0.0.1")):
+    if loopback_only:
+        return value if _is_loopback(parts.hostname) else None
+    if parts.scheme == "https" or parts.hostname in ("localhost", "127.0.0.1"):
         return value
     return None
 
@@ -42,12 +55,20 @@ def _origin():
 def _send(to_email, subject, content, path, action):
     key = os.environ.get("EMAIL_API_KEY", "").strip()
     sender = os.environ.get("EMAIL_FROM", "").strip()
-    origin = _origin()
-    if (not key or not valid_address(sender) or sender.lower().endswith("@resend.dev")
-            or not origin or to_email.lower().endswith("@scholar.test")):
+    test_mode = os.environ.get("EMAIL_TEST_MODE", "").strip().lower() == "true"
+    origin = _origin(loopback_only=test_mode)
+    if not key or not valid_address(sender) or not origin or to_email.lower().endswith("@scholar.test"):
         return {"mode": "simulated"}
     if not valid_address(to_email):
         raise EmailServiceError("The registered address is invalid.")
+    if test_mode:
+        # Never redirect someone else's confirmation link to the test mailbox.
+        recipient = os.environ.get("EMAIL_TEST_RECIPIENT", "").strip()
+        if (sender.lower() != "onboarding@resend.dev" or not valid_address(recipient)
+                or to_email.lower() != recipient.lower()):
+            return {"mode": "simulated"}
+    elif sender.lower().endswith("@resend.dev"):
+        return {"mode": "simulated"}
     link = html.escape(origin + path, quote=True)
     body = f'{content}<p><a href="{link}">{action}</a></p>'
     try:

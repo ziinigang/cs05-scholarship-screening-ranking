@@ -99,7 +99,7 @@ For a new release, review the PSA update and changes to code mappings. Update th
 |---|---|
 | Baseline at `e578513` | 164 passed in 73.184 seconds |
 | Geographic tests | 12 passed, including invalid hierarchies, duplicate names, residency scoring and populated version 6 upgrade |
-| Final `python -m unittest discover -s tests -v` | [176 passed in 76.622 seconds](revision-test-results.txt), zero failures, errors or skips on Python 3.14.7 |
+| Revision 1.1 `python -m unittest discover -s tests -v` | 176 passed in 76.622 seconds, zero failures, errors or skips on Python 3.14.7. See the [latest regression run](revision-test-results.txt) for subsequent revisions. |
 | `python -m tests.geography_browser` | Headless Chrome passed at 390 and 1344 CSS pixels on temporary localhost databases. Both widths checked overflow, option ordering, combined filters, empty state, reset, nationwide, coordinator edit restoration and applicant submission and reopening. |
 | Database preservation | Fresh initialization and repeated upgrades from synthetic v2 and populated v6 fixtures passed. Compared original columns in eight tables and checked SQLite integrity and foreign keys. |
 
